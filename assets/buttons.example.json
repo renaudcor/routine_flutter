@@ -1,0 +1,14 @@
+[
+  {
+    "id": "example-notepad",
+    "title": "Bloc-notes",
+    "description": "Ouvre le Bloc-notes Windows",
+    "color": "#c4d35a",
+    "command": "notepad.exe",
+    "args": "",
+    "cwd": "",
+    "mode": "exe",
+    "confirm": false,
+    "askArgs": false
+  }
+]

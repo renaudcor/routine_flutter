@@ -1,0 +1,79 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import 'screens/home_screen.dart';
+import 'services/button_store.dart';
+import 'services/process_launcher.dart';
+import 'services/sequence_store.dart';
+import 'theme/app_colors.dart';
+import 'theme/app_text.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(RoutineApp(
+    store: ButtonStore.create(),
+    sequences: SequenceStore.create(),
+    launcher: ProcessLauncher(),
+  ));
+}
+
+class RoutineApp extends StatelessWidget {
+  const RoutineApp({
+    super.key,
+    required this.store,
+    required this.sequences,
+    required this.launcher,
+  });
+
+  final ButtonStore store;
+  final SequenceStore sequences;
+  final ProcessLauncher launcher;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Routine',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: AppColors.bg,
+        fontFamily: 'Segoe UI',
+        colorScheme: const ColorScheme.dark(
+          primary: AppColors.accent,
+          onPrimary: AppColors.accentInk,
+          surface: AppColors.card,
+        ),
+        useMaterial3: true,
+      ),
+      home: ColoredBox(
+        color: AppColors.bg,
+        child: Column(
+        children: [
+          if (kIsWeb)
+            Material(
+              color: const Color(0xFF2A2418),
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Text(
+                    'Preview web — l’UI se modifie ici. Les vrais lancements restent dans routine.exe.',
+                    style: AppText.outfit(fontSize: 13, color: AppColors.muted),
+                  ),
+                ),
+              ),
+            ),
+          Expanded(
+            child: HomeScreen(
+              store: store,
+              sequences: sequences,
+              launcher: launcher,
+            ),
+          ),
+        ],
+        ),
+      ),
+    );
+  }
+}
+
