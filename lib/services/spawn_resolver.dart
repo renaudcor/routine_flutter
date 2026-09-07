@@ -93,4 +93,11 @@ class SpawnResolver {
       workingDirectory: cwd,
     );
   }
+
+  static String commandLine(SpawnSpec spec) {
+    return [
+      ArgParser.quoteIfNeeded(spec.fileName),
+      ...spec.arguments.map(ArgParser.quoteIfNeeded),
+    ].join(' ');
+  }
 }

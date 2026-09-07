@@ -34,6 +34,17 @@ class ProcessLauncher extends ChangeNotifier {
     if (endRunning) consoleTitle = button.title;
     running = true;
     if (resetLog) lines.clear();
+
+    if (button.usesNativeTerminal) {
+      return _launchNative(
+        button,
+        spec,
+        runId,
+        endRunning: endRunning,
+        waitForExit: !endRunning,
+      );
+    }
+
     lines.add(LogLine(
       stream: 'system',
       text: '\$ ${spec.fileName} ${spec.arguments.join(' ')}\n',
@@ -68,6 +79,58 @@ class ProcessLauncher extends ChangeNotifier {
       }
     }
     return _cancelled ? null : code;
+  }
+
+  Future<int?> _launchNative(
+    LauncherButton button,
+    SpawnSpec spec,
+    String runId, {
+    required bool endRunning,
+    required bool waitForExit,
+  }) async {
+    final shell = Platform.environment['ComSpec'] ?? 'cmd.exe';
+    final line = SpawnResolver.commandLine(spec);
+    lines.add(LogLine(
+      stream: 'system',
+      text: 'Terminal Windows : $line\n',
+    ));
+    notifyListeners();
+    try {
+      if (!waitForExit) {
+        await Process.start(
+          shell,
+          ['/c', 'start', button.title, shell, '/k', line],
+          workingDirectory: spec.workingDirectory,
+          mode: ProcessStartMode.detached,
+          runInShell: false,
+        );
+        lines.add(const LogLine(
+          stream: 'system',
+          text: '[ouvert dans un terminal Windows]\n',
+        ));
+        if (endRunning) running = false;
+        notifyListeners();
+        return 0;
+      }
+      final process = await Process.start(
+        shell,
+        ['/k', line],
+        workingDirectory: spec.workingDirectory,
+        runInShell: false,
+      );
+      _processes[runId] = process;
+      final code = await process.exitCode;
+      _processes.remove(runId);
+      lines.add(LogLine(stream: 'system', text: '\n[terminé, code $code]\n'));
+      if (endRunning) running = false;
+      notifyListeners();
+      return _cancelled ? null : code;
+    } catch (e) {
+      lines.add(LogLine(stream: 'stderr', text: '$e\n'));
+      if (endRunning) running = false;
+      notifyListeners();
+      return 1;
+    }
   }
 
   Future<void> runSequence(

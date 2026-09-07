@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/launcher_button.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import 'button_glyph.dart';
 
 class ButtonTile extends StatefulWidget {
   const ButtonTile({
@@ -10,11 +11,17 @@ class ButtonTile extends StatefulWidget {
     required this.button,
     required this.onLaunch,
     required this.onEdit,
+    this.dragHandle,
+    this.onMoveUp,
+    this.onMoveDown,
   });
 
   final LauncherButton button;
   final VoidCallback onLaunch;
   final VoidCallback onEdit;
+  final Widget? dragHandle;
+  final VoidCallback? onMoveUp;
+  final VoidCallback? onMoveDown;
 
   @override
   State<ButtonTile> createState() => _ButtonTileState();
@@ -48,16 +55,33 @@ class _ButtonTileState extends State<ButtonTile> {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
               child: Stack(
                 children: [
-                  Column(
+                    Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 28,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: swatch,
-                          borderRadius: BorderRadius.circular(99),
-                        ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          if (widget.dragHandle != null) widget.dragHandle!,
+                          ButtonGlyph(button: widget.button),
+                          if (widget.onMoveUp != null || widget.onMoveDown != null) ...[
+                            const SizedBox(width: 4),
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _NudgeButton(
+                                  icon: Icons.keyboard_arrow_up,
+                                  tooltip: 'Monter',
+                                  onPressed: widget.onMoveUp,
+                                ),
+                                _NudgeButton(
+                                  icon: Icons.keyboard_arrow_down,
+                                  tooltip: 'Descendre',
+                                  onPressed: widget.onMoveDown,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -111,6 +135,33 @@ class _ButtonTileState extends State<ButtonTile> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _NudgeButton extends StatelessWidget {
+  const _NudgeButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 18, color: onPressed == null ? AppColors.line : AppColors.muted),
+      style: IconButton.styleFrom(
+        minimumSize: const Size(22, 18),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: EdgeInsets.zero,
+        visualDensity: VisualDensity.compact,
       ),
     );
   }

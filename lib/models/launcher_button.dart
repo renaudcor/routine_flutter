@@ -1,3 +1,5 @@
+import 'button_section.dart';
+
 class LauncherButton {
   const LauncherButton({
     required this.id,
@@ -10,6 +12,11 @@ class LauncherButton {
     this.mode = 'auto',
     this.confirm = false,
     this.askArgs = false,
+    this.sectionId = ButtonSection.generalId,
+    this.sortIndex = 0,
+    this.iconPreset = '',
+    this.iconPath = '',
+    this.output = 'app',
   });
 
   final String id;
@@ -22,6 +29,14 @@ class LauncherButton {
   final String mode;
   final bool confirm;
   final bool askArgs;
+  final String sectionId;
+  final int sortIndex;
+  final String iconPreset;
+  final String iconPath;
+  /// app = journal intégré, native = terminal Windows
+  final String output;
+
+  bool get usesNativeTerminal => output == 'native';
 
   LauncherButton copyWith({
     String? id,
@@ -34,6 +49,11 @@ class LauncherButton {
     String? mode,
     bool? confirm,
     bool? askArgs,
+    String? sectionId,
+    int? sortIndex,
+    String? iconPreset,
+    String? iconPath,
+    String? output,
   }) {
     return LauncherButton(
       id: id ?? this.id,
@@ -46,6 +66,11 @@ class LauncherButton {
       mode: mode ?? this.mode,
       confirm: confirm ?? this.confirm,
       askArgs: askArgs ?? this.askArgs,
+      sectionId: sectionId ?? this.sectionId,
+      sortIndex: sortIndex ?? this.sortIndex,
+      iconPreset: iconPreset ?? this.iconPreset,
+      iconPath: iconPath ?? this.iconPath,
+      output: output ?? this.output,
     );
   }
 
@@ -60,6 +85,11 @@ class LauncherButton {
         'mode': mode,
         'confirm': confirm,
         'askArgs': askArgs,
+        'sectionId': sectionId,
+        'sortIndex': sortIndex,
+        'iconPreset': iconPreset,
+        'iconPath': iconPath,
+        'output': output,
       };
 
   factory LauncherButton.fromJson(Map<String, dynamic> json) {
@@ -74,6 +104,11 @@ class LauncherButton {
       mode: json['mode'] as String? ?? 'auto',
       confirm: json['confirm'] as bool? ?? false,
       askArgs: json['askArgs'] as bool? ?? false,
+      sectionId: json['sectionId'] as String? ?? ButtonSection.generalId,
+      sortIndex: json['sortIndex'] as int? ?? 0,
+      iconPreset: json['iconPreset'] as String? ?? '',
+      iconPath: json['iconPath'] as String? ?? '',
+      output: json['output'] as String? ?? 'app',
     );
   }
 }

@@ -44,7 +44,9 @@ class ProcessLauncher extends ChangeNotifier {
     }
     lines.add(LogLine(
       stream: 'stdout',
-      text: 'Simulation : ${button.command}$extra\n',
+      text: button.usesNativeTerminal
+          ? 'Simulation terminal Windows : ${button.command}$extra\n'
+          : 'Simulation : ${button.command}$extra\n',
     ));
     notifyListeners();
 

@@ -1,8 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'screens/home_screen.dart';
+import 'screens/app_shell.dart';
 import 'services/button_store.dart';
+import 'services/calendar_store.dart';
 import 'services/process_launcher.dart';
 import 'services/sequence_store.dart';
 import 'theme/app_colors.dart';
@@ -13,6 +14,7 @@ void main() {
   runApp(RoutineApp(
     store: ButtonStore.create(),
     sequences: SequenceStore.create(),
+    calendar: CalendarStore.create(),
     launcher: ProcessLauncher(),
   ));
 }
@@ -22,11 +24,13 @@ class RoutineApp extends StatelessWidget {
     super.key,
     required this.store,
     required this.sequences,
+    required this.calendar,
     required this.launcher,
   });
 
   final ButtonStore store;
   final SequenceStore sequences;
+  final CalendarStore calendar;
   final ProcessLauncher launcher;
 
   @override
@@ -64,9 +68,10 @@ class RoutineApp extends StatelessWidget {
               ),
             ),
           Expanded(
-            child: HomeScreen(
+            child: AppShell(
               store: store,
               sequences: sequences,
+              calendar: calendar,
               launcher: launcher,
             ),
           ),

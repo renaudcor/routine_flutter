@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
 
 import '../models/action_sequence.dart';
+import '../models/button_catalog.dart';
+import '../models/button_section.dart';
 import '../models/launcher_button.dart';
 import '../services/button_store.dart';
 import '../services/process_launcher.dart';
@@ -31,7 +34,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
-  List<LauncherButton> _buttons = [];
+  ButtonCatalog _catalog = ButtonCatalog();
   List<ActionSequence> _sequences = [];
   String? _error;
   final _logKey = GlobalKey();
@@ -67,10 +70,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   Future<void> _load() async {
     try {
-      final buttons = await widget.store.read();
+      final catalog = await widget.store.read();
       final sequences = await widget.sequences.read();
       setState(() {
-        _buttons = buttons;
+        _catalog = catalog;
         _sequences = sequences;
         _error = null;
       });
@@ -180,11 +183,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _edit(LauncherButton? existing) async {
     final result = await showDialog<Object>(
       context: context,
-      builder: (_) => EditorDialog(existing: existing),
+      builder: (_) => EditorDialog(
+        existing: existing,
+        sections: _catalog.sections,
+        iconsDirectory: widget.store.iconsDirectory(),
+      ),
     );
     if (!mounted || result == null) return;
     try {
-      final buttons = [..._buttons];
       if (result == 'delete' && existing != null) {
         final ok = await showDialog<bool>(
           context: context,
@@ -209,21 +215,134 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         );
         if (ok != true) return;
         if (!mounted) return;
-        buttons.removeWhere((b) => b.id == existing.id);
+        _catalog.remove(existing.id);
       } else if (result is LauncherButton) {
-        final index = buttons.indexWhere((b) => b.id == result.id);
-        if (index >= 0) {
-          buttons[index] = result;
-        } else {
-          buttons.add(result);
-        }
+        _catalog.upsert(result);
       }
-      await widget.store.write(buttons);
+      await widget.store.write(_catalog);
       await _load();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     }
+  }
+
+  Future<void> _persistCatalog() async {
+    try {
+      await widget.store.write(_catalog);
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> _newSection() async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.card,
+        title: Text('Nouvelle section', style: AppText.display(color: AppColors.ink)),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          style: const TextStyle(color: AppColors.ink),
+          decoration: InputDecoration(
+            hintText: 'Nom de la section',
+            hintStyle: const TextStyle(color: AppColors.muted),
+            filled: true,
+            fillColor: AppColors.bg,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppColors.line),
+            ),
+          ),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Annuler', style: TextStyle(color: AppColors.ink)),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.accent,
+              foregroundColor: AppColors.accentInk,
+            ),
+            onPressed: () => Navigator.pop(ctx, controller.text),
+            child: const Text('Créer'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.trim().isEmpty || !mounted) return;
+    _catalog.addSection(ButtonSection(id: const Uuid().v4(), title: name.trim()));
+    await _persistCatalog();
+  }
+
+  Future<void> _renameSection(ButtonSection section) async {
+    final controller = TextEditingController(text: section.title);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.card,
+        title: Text('Renommer la section', style: AppText.display(color: AppColors.ink)),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          style: const TextStyle(color: AppColors.ink),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Annuler', style: TextStyle(color: AppColors.ink)),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.accent,
+              foregroundColor: AppColors.accentInk,
+            ),
+            onPressed: () => Navigator.pop(ctx, controller.text),
+            child: const Text('Enregistrer'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.trim().isEmpty || !mounted) return;
+    _catalog.renameSection(section.id, name);
+    await _persistCatalog();
+  }
+
+  Future<void> _deleteSection(ButtonSection section) async {
+    if (section.id == ButtonSection.generalId) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.card,
+        title: Text(
+          'Supprimer « ${section.title} » ? Les boutons iront dans Général.',
+          style: AppText.display(color: AppColors.ink, fontSize: 18),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler', style: TextStyle(color: AppColors.ink)),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    _catalog.removeSection(section.id);
+    await _persistCatalog();
   }
 
   Future<void> _runSequence(ActionSequence sequence) async {
@@ -255,7 +374,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if (ok != true) return;
     }
     try {
-      await widget.launcher.runSequence(sequence, _buttons);
+      await widget.launcher.runSequence(sequence, _catalog.buttons);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
@@ -265,7 +384,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _editSequence(ActionSequence? existing) async {
     final result = await showDialog<Object>(
       context: context,
-      builder: (_) => SequenceEditorDialog(existing: existing, buttons: _buttons),
+      builder: (_) => SequenceEditorDialog(existing: existing, buttons: _catalog.buttons),
     );
     if (!mounted || result == null) return;
     try {
@@ -354,7 +473,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     },
                   );
                   final board = _Board(
-                    buttons: _buttons,
+                    catalog: _catalog,
                     sequences: _sequences,
                     error: _error,
                     onLaunch: _launch,
@@ -362,6 +481,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     onRunSequence: _runSequence,
                     onEditSequence: (s) => _editSequence(s),
                     onNewSequence: () => _editSequence(null),
+                    onNewSection: _newSection,
+                    onToggleSection: (s) async {
+                      _catalog.toggleCollapsed(s.id);
+                      await _persistCatalog();
+                    },
+                    onRenameSection: _renameSection,
+                    onDeleteSection: _deleteSection,
+                    onDropButton: (id, sectionId, index) async {
+                      _catalog.moveButton(id, sectionId: sectionId, toIndex: index);
+                      await _persistCatalog();
+                    },
                   );
                   final console = ConsolePanel(
                     launcher: widget.launcher,
@@ -501,7 +631,7 @@ class _Header extends StatelessWidget {
 
 class _Board extends StatelessWidget {
   const _Board({
-    required this.buttons,
+    required this.catalog,
     required this.sequences,
     required this.error,
     required this.onLaunch,
@@ -509,9 +639,14 @@ class _Board extends StatelessWidget {
     required this.onRunSequence,
     required this.onEditSequence,
     required this.onNewSequence,
+    required this.onNewSection,
+    required this.onToggleSection,
+    required this.onRenameSection,
+    required this.onDeleteSection,
+    required this.onDropButton,
   });
 
-  final List<LauncherButton> buttons;
+  final ButtonCatalog catalog;
   final List<ActionSequence> sequences;
   final String? error;
   final void Function(LauncherButton) onLaunch;
@@ -519,6 +654,11 @@ class _Board extends StatelessWidget {
   final void Function(ActionSequence) onRunSequence;
   final void Function(ActionSequence) onEditSequence;
   final VoidCallback onNewSequence;
+  final VoidCallback onNewSection;
+  final void Function(ButtonSection) onToggleSection;
+  final void Function(ButtonSection) onRenameSection;
+  final void Function(ButtonSection) onDeleteSection;
+  final void Function(String id, String sectionId, int index) onDropButton;
 
   @override
   Widget build(BuildContext context) {
@@ -536,105 +676,232 @@ class _Board extends StatelessWidget {
           ? Center(
               child: Text(error!, style: const TextStyle(color: AppColors.danger)),
             )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'BOUTONS',
-                  style: AppText.outfit(
-                    fontSize: 11,
-                    letterSpacing: 1.8,
-                    color: AppColors.muted,
+          : CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'BOUTONS',
+                          style: AppText.outfit(
+                            fontSize: 11,
+                            letterSpacing: 1.8,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: onNewSection,
+                        child: Text(
+                          'Nouvelle section',
+                          style: AppText.outfit(
+                            color: AppColors.accent,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 10),
-                Expanded(
-                  flex: 3,
-                  child: buttons.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'Aucun bouton pour l’instant. Créez-en un pour lancer un script, un exécutable ou une commande.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: AppColors.muted),
+                for (final section in catalog.sections) ..._sectionSlivers(section),
+                const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                SliverToBoxAdapter(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'SÉQUENCES',
+                          style: AppText.outfit(
+                            fontSize: 11,
+                            letterSpacing: 1.8,
+                            color: AppColors.muted,
                           ),
-                        )
-                      : GridView.builder(
-                          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 260,
-                            mainAxisExtent: 148,
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
-                          ),
-                          itemCount: buttons.length,
-                          itemBuilder: (context, i) {
-                            final b = buttons[i];
-                            return ButtonTile(
-                              button: b,
-                              onLaunch: () => onLaunch(b),
-                              onEdit: () => onEdit(b),
-                            );
-                          },
-                        ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'SÉQUENCES',
-                        style: AppText.outfit(
-                          fontSize: 11,
-                          letterSpacing: 1.8,
-                          color: AppColors.muted,
                         ),
                       ),
-                    ),
-                    TextButton(
-                      onPressed: onNewSequence,
-                      child: Text(
-                        'Nouvelle séquence',
-                        style: AppText.outfit(
-                          color: AppColors.accent,
-                          fontWeight: FontWeight.w600,
+                      TextButton(
+                        onPressed: onNewSequence,
+                        child: Text(
+                          'Nouvelle séquence',
+                          style: AppText.outfit(
+                            color: AppColors.accent,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
+                    ],
+                  ),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 10)),
+                if (sequences.isEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 24),
+                      child: Text(
+                        catalog.buttons.isEmpty
+                            ? 'Créez d’abord des boutons, puis enchaînez-les ici.'
+                            : 'Aucune séquence. Reliez plusieurs boutons : le suivant ne part que lorsque le précédent est terminé.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AppColors.muted),
+                      ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Expanded(
-                  flex: 2,
-                  child: sequences.isEmpty
-                      ? Center(
-                          child: Text(
-                            buttons.isEmpty
-                                ? 'Créez d’abord des boutons, puis enchaînez-les ici.'
-                                : 'Aucune séquence. Reliez plusieurs boutons : le suivant ne part que lorsque le précédent est terminé.',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: AppColors.muted),
-                          ),
-                        )
-                      : GridView.builder(
-                          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 280,
-                            mainAxisExtent: 148,
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
-                          ),
-                          itemCount: sequences.length,
-                          itemBuilder: (context, i) {
-                            final s = sequences[i];
-                            return SequenceTile(
-                              sequence: s,
-                              buttons: buttons,
-                              onLaunch: () => onRunSequence(s),
-                              onEdit: () => onEditSequence(s),
-                            );
-                          },
-                        ),
-                ),
+                  )
+                else
+                  SliverGrid(
+                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 280,
+                      mainAxisExtent: 148,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (context, i) {
+                        final s = sequences[i];
+                        return SequenceTile(
+                          sequence: s,
+                          buttons: catalog.buttons,
+                          onLaunch: () => onRunSequence(s),
+                          onEdit: () => onEditSequence(s),
+                        );
+                      },
+                      childCount: sequences.length,
+                    ),
+                  ),
               ],
             ),
     );
+  }
+
+  List<Widget> _sectionSlivers(ButtonSection section) {
+    final items = catalog.inSection(section.id);
+    return [
+      SliverToBoxAdapter(
+        child: DragTarget<String>(
+          onWillAcceptWithDetails: (details) => true,
+          onAcceptWithDetails: (details) =>
+              onDropButton(details.data, section.id, items.length),
+          builder: (context, candidate, _) {
+            return Container(
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: candidate.isNotEmpty
+                    ? Border.all(color: AppColors.accent)
+                    : null,
+              ),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: () => onToggleSection(section),
+                    icon: Icon(
+                      section.collapsed ? Icons.expand_more : Icons.expand_less,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      '${section.title} (${items.length})',
+                      style: AppText.outfit(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Renommer',
+                    onPressed: () => onRenameSection(section),
+                    icon: const Icon(Icons.edit, size: 18, color: AppColors.muted),
+                  ),
+                  if (section.id != ButtonSection.generalId)
+                    IconButton(
+                      tooltip: 'Supprimer la section',
+                      onPressed: () => onDeleteSection(section),
+                      icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.danger),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+      if (!section.collapsed)
+        SliverPadding(
+          padding: const EdgeInsets.only(bottom: 8),
+          sliver: SliverGrid(
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 260,
+              mainAxisExtent: 156,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+            ),
+            delegate: SliverChildBuilderDelegate(
+              (context, i) {
+                final b = items[i];
+                return DragTarget<String>(
+                  onWillAcceptWithDetails: (details) => details.data != b.id,
+                  onAcceptWithDetails: (details) =>
+                      onDropButton(details.data, section.id, i),
+                  builder: (context, candidate, _) {
+                    return DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        border: candidate.isNotEmpty
+                            ? Border.all(color: AppColors.accent, width: 2)
+                            : null,
+                      ),
+                      child: ButtonTile(
+                        button: b,
+                        onLaunch: () => onLaunch(b),
+                        onEdit: () => onEdit(b),
+                        onMoveUp: i == 0
+                            ? null
+                            : () => onDropButton(b.id, section.id, i - 1),
+                        onMoveDown: i >= items.length - 1
+                            ? null
+                            : () => onDropButton(b.id, section.id, i + 1),
+                        dragHandle: Draggable<String>(
+                          data: b.id,
+                          feedback: Material(
+                            color: Colors.transparent,
+                            child: SizedBox(
+                              width: 220,
+                              height: 140,
+                              child: Opacity(
+                                opacity: 0.9,
+                                child: ButtonTile(
+                                  button: b,
+                                  onLaunch: () {},
+                                  onEdit: () {},
+                                ),
+                              ),
+                            ),
+                          ),
+                          childWhenDragging: const SizedBox(
+                            width: 22,
+                            height: 36,
+                          ),
+                          child: const Tooltip(
+                            message: 'Glisser pour réordonner',
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(0, 4, 10, 4),
+                              child: MouseRegion(
+                                cursor: SystemMouseCursors.grab,
+                                child: Icon(Icons.drag_indicator, size: 22, color: AppColors.muted),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+              childCount: items.length,
+            ),
+          ),
+        ),
+    ];
   }
 }

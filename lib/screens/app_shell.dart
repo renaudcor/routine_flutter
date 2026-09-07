@@ -1,0 +1,149 @@
+import 'package:flutter/material.dart';
+
+import '../services/button_store.dart';
+import '../services/calendar_store.dart';
+import '../services/process_launcher.dart';
+import '../services/sequence_store.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_text.dart';
+import 'calendar_screen.dart';
+import 'home_screen.dart';
+
+class AppShell extends StatefulWidget {
+  const AppShell({
+    super.key,
+    required this.store,
+    required this.sequences,
+    required this.launcher,
+    required this.calendar,
+  });
+
+  final ButtonStore store;
+  final SequenceStore sequences;
+  final ProcessLauncher launcher;
+  final CalendarStore calendar;
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      body: Row(
+        children: [
+          Material(
+            color: AppColors.bg2,
+            child: SafeArea(
+              right: false,
+              child: SizedBox(
+                width: 92,
+                child: Column(
+                  children: [
+                    const SizedBox(height: 18),
+                    Text(
+                      'R',
+                      style: AppText.display(
+                        fontSize: 26,
+                        color: AppColors.accent,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    _SideTab(
+                      icon: Icons.apps_rounded,
+                      label: 'Routines',
+                      selected: _index == 0,
+                      onTap: () => setState(() => _index = 0),
+                    ),
+                    const SizedBox(height: 8),
+                    _SideTab(
+                      icon: Icons.calendar_view_week_rounded,
+                      label: 'Agenda',
+                      selected: _index == 1,
+                      onTap: () => setState(() => _index = 1),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const VerticalDivider(width: 1, thickness: 1, color: AppColors.line),
+          Expanded(
+            child: IndexedStack(
+              index: _index,
+              children: [
+                HomeScreen(
+                  store: widget.store,
+                  sequences: widget.sequences,
+                  launcher: widget.launcher,
+                ),
+                CalendarScreen(store: widget.calendar),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SideTab extends StatelessWidget {
+  const _SideTab({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.accent.withValues(alpha: 0.16) : Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: selected ? AppColors.accent.withValues(alpha: 0.45) : Colors.transparent,
+              ),
+            ),
+            child: Column(
+              children: [
+                Icon(
+                  icon,
+                  color: selected ? AppColors.accent : AppColors.muted,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  style: AppText.outfit(
+                    fontSize: 11,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected ? AppColors.ink : AppColors.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
