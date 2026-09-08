@@ -52,6 +52,25 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")
 
+# Rebuild the .ico from assets/logo.png when the PNG changes.
+set(APP_LOGO "${CMAKE_CURRENT_SOURCE_DIR}/../assets/logo.png")
+set(APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/runner/resources/app_icon.ico")
+if(DEFINED ENV{FLUTTER_ROOT})
+  set(DART_EXECUTABLE "$ENV{FLUTTER_ROOT}/bin/dart")
+else()
+  set(DART_EXECUTABLE "dart")
+endif()
+add_custom_command(
+  OUTPUT "${APP_ICON}"
+  COMMAND "${DART_EXECUTABLE}" run flutter_launcher_icons
+  DEPENDS "${APP_LOGO}" "${CMAKE_CURRENT_SOURCE_DIR}/../pubspec.yaml"
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
+  COMMENT "Generating Windows icon from assets/logo.png"
+  VERBATIM
+)
+add_custom_target(sync_app_icon DEPENDS "${APP_ICON}")
+add_dependencies(${BINARY_NAME} sync_app_icon)
+
 
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.

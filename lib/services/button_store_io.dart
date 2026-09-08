@@ -2,27 +2,24 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:path/path.dart' as p;
 
 import '../models/button_catalog.dart';
 import '../models/launcher_button.dart';
 import 'button_rules.dart';
+import 'app_data_paths.dart';
 
 class ButtonStore {
   ButtonStore(this.file);
 
   final File file;
 
-  static ButtonStore create() => ButtonStore(defaultFile());
+  static ButtonStore create() => ButtonStore(AppDataPaths.buttonsFile());
 
-  static File defaultFile() {
-    final exeDir = File(Platform.resolvedExecutable).parent.path;
-    return File(p.join(exeDir, 'data', 'buttons.json'));
-  }
-
-  Directory get iconsDir => Directory(p.join(file.parent.path, 'icons'));
+  Directory get iconsDir => AppDataPaths.iconsDir();
 
   Future<void> ensureSeeded() async {
+    await AppDataPaths.migrateFile(file, 'buttons.json');
+    await AppDataPaths.migrateIcons();
     if (await file.exists()) return;
     await file.parent.create(recursive: true);
     final seed = await rootBundle.loadString('assets/buttons.example.json');

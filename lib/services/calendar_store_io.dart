@@ -1,24 +1,19 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:path/path.dart' as p;
-
 import '../models/calendar_task.dart';
 import 'calendar_rules.dart';
+import 'app_data_paths.dart';
 
 class CalendarStore {
   CalendarStore(this.file);
 
   final File file;
 
-  static CalendarStore create() => CalendarStore(defaultFile());
-
-  static File defaultFile() {
-    final exeDir = File(Platform.resolvedExecutable).parent.path;
-    return File(p.join(exeDir, 'data', 'calendar.json'));
-  }
+  static CalendarStore create() => CalendarStore(AppDataPaths.calendarFile());
 
   Future<void> ensureSeeded() async {
+    await AppDataPaths.migrateFile(file, 'calendar.json');
     if (await file.exists()) return;
     await file.parent.create(recursive: true);
     await file.writeAsString(const JsonEncoder.withIndent('  ').convert(

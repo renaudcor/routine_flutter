@@ -12,16 +12,12 @@ class ButtonTile extends StatefulWidget {
     required this.onLaunch,
     required this.onEdit,
     this.dragHandle,
-    this.onMoveUp,
-    this.onMoveDown,
   });
 
   final LauncherButton button;
   final VoidCallback onLaunch;
   final VoidCallback onEdit;
   final Widget? dragHandle;
-  final VoidCallback? onMoveUp;
-  final VoidCallback? onMoveDown;
 
   @override
   State<ButtonTile> createState() => _ButtonTileState();
@@ -48,120 +44,78 @@ class _ButtonTileState extends State<ButtonTile> {
         ),
         child: Material(
           color: Colors.transparent,
-          child: InkWell(
-            onTap: widget.onLaunch,
-            borderRadius: BorderRadius.circular(18),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
-              child: Stack(
-                children: [
-                    Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          if (widget.dragHandle != null) widget.dragHandle!,
-                          ButtonGlyph(button: widget.button),
-                          if (widget.onMoveUp != null || widget.onMoveDown != null) ...[
-                            const SizedBox(width: 4),
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _NudgeButton(
-                                  icon: Icons.keyboard_arrow_up,
-                                  tooltip: 'Monter',
-                                  onPressed: widget.onMoveUp,
-                                ),
-                                _NudgeButton(
-                                  icon: Icons.keyboard_arrow_down,
-                                  tooltip: 'Descendre',
-                                  onPressed: widget.onMoveDown,
-                                ),
-                              ],
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.dragHandle != null)
+                Center(child: widget.dragHandle),
+              Expanded(
+                child: InkWell(
+                  onTap: widget.onLaunch,
+                  borderRadius: const BorderRadius.horizontal(right: Radius.circular(18)),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 16, 16, 18),
+                    child: Stack(
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ButtonGlyph(button: widget.button),
+                            const SizedBox(height: 8),
+                            Text(
+                              widget.button.title,
+                              style: AppText.outfit(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              widget.button.description.isEmpty
+                                  ? 'Cliquer pour lancer'
+                                  : widget.button.description,
+                              style: AppText.outfit(
+                                fontSize: 13,
+                                height: 1.4,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                            const Spacer(),
+                            Text(
+                              widget.button.command,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.mono(
+                                fontSize: 11,
+                                color: AppColors.muted,
+                              ),
                             ),
                           ],
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        widget.button.title,
-                        style: AppText.outfit(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.ink,
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        widget.button.description.isEmpty
-                            ? 'Cliquer pour lancer'
-                            : widget.button.description,
-                        style: AppText.outfit(
-                          fontSize: 13,
-                          height: 1.4,
-                          color: AppColors.muted,
+                        Positioned(
+                          top: 0,
+                          right: 0,
+                          child: IconButton(
+                            tooltip: 'Paramétrer',
+                            onPressed: widget.onEdit,
+                            icon: const Icon(Icons.settings, size: 18, color: AppColors.muted),
+                            style: IconButton.styleFrom(
+                              backgroundColor: const Color(0x0AFFFFFF),
+                              minimumSize: const Size(32, 32),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: EdgeInsets.zero,
+                            ),
+                          ),
                         ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        widget.button.command,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.mono(
-                          fontSize: 11,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Positioned(
-                    top: 0,
-                    right: 0,
-                    child: IconButton(
-                      tooltip: 'Paramétrer',
-                      onPressed: widget.onEdit,
-                      icon: const Icon(Icons.settings, size: 18, color: AppColors.muted),
-                      style: IconButton.styleFrom(
-                        backgroundColor: const Color(0x0AFFFFFF),
-                        minimumSize: const Size(32, 32),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: EdgeInsets.zero,
-                      ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _NudgeButton extends StatelessWidget {
-  const _NudgeButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      icon: Icon(icon, size: 18, color: onPressed == null ? AppColors.line : AppColors.muted),
-      style: IconButton.styleFrom(
-        minimumSize: const Size(22, 18),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: EdgeInsets.zero,
-        visualDensity: VisualDensity.compact,
       ),
     );
   }

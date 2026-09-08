@@ -1,24 +1,19 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:path/path.dart' as p;
-
 import '../models/action_sequence.dart';
 import 'sequence_rules.dart';
+import 'app_data_paths.dart';
 
 class SequenceStore {
   SequenceStore(this.file);
 
   final File file;
 
-  static SequenceStore create() => SequenceStore(defaultFile());
-
-  static File defaultFile() {
-    final exeDir = File(Platform.resolvedExecutable).parent.path;
-    return File(p.join(exeDir, 'data', 'sequences.json'));
-  }
+  static SequenceStore create() => SequenceStore(AppDataPaths.sequencesFile());
 
   Future<void> ensureSeeded() async {
+    await AppDataPaths.migrateFile(file, 'sequences.json');
     if (await file.exists()) return;
     await file.parent.create(recursive: true);
     await file.writeAsString('[]');

@@ -855,12 +855,6 @@ class _Board extends StatelessWidget {
                         button: b,
                         onLaunch: () => onLaunch(b),
                         onEdit: () => onEdit(b),
-                        onMoveUp: i == 0
-                            ? null
-                            : () => onDropButton(b.id, section.id, i - 1),
-                        onMoveDown: i >= items.length - 1
-                            ? null
-                            : () => onDropButton(b.id, section.id, i + 1),
                         dragHandle: Draggable<String>(
                           data: b.id,
                           feedback: Material(
@@ -878,16 +872,13 @@ class _Board extends StatelessWidget {
                               ),
                             ),
                           ),
-                          childWhenDragging: const SizedBox(
-                            width: 22,
-                            height: 36,
-                          ),
+                          childWhenDragging: const SizedBox(width: 28, height: 48),
                           child: const Tooltip(
                             message: 'Glisser pour réordonner',
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(0, 4, 10, 4),
-                              child: MouseRegion(
-                                cursor: SystemMouseCursors.grab,
+                            child: MouseRegion(
+                              cursor: SystemMouseCursors.grab,
+                              child: Padding(
+                                padding: EdgeInsets.fromLTRB(10, 16, 6, 16),
                                 child: Icon(Icons.drag_indicator, size: 22, color: AppColors.muted),
                               ),
                             ),
