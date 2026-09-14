@@ -1,3 +1,5 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
@@ -131,6 +133,28 @@ class _EditorDialogState extends State<EditorDialog> {
     });
   }
 
+  Future<void> _pickCommand() async {
+    if (kIsWeb) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Le parcours de fichier est disponible dans routine.exe.')),
+      );
+      return;
+    }
+    final result = await FilePicker.platform.pickFiles(
+      dialogTitle: 'Choisir un fichier ou une application',
+    );
+    final path = result?.files.single.path;
+    if (path == null || !mounted) return;
+    setState(() {
+      _command.text = path;
+      if (_title.text.trim().isEmpty) {
+        final name = path.replaceAll('\\', '/').split('/').last;
+        final dot = name.lastIndexOf('.');
+        _title.text = dot > 0 ? name.substring(0, dot) : name;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final editing = widget.existing != null;
@@ -220,16 +244,35 @@ class _EditorDialogState extends State<EditorDialog> {
                         const SizedBox(height: 12),
                         _field(
                           'Commande ou chemin',
-                          DoubleOutlineFocus(
-                            child: TextFormField(
-                              controller: _command,
-                              style: const TextStyle(color: AppColors.ink),
-                              decoration: _dec(
-                                r'C:\scripts\job.ps1  ou  notepad.exe  ou  dir',
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: DoubleOutlineFocus(
+                                  child: TextFormField(
+                                    controller: _command,
+                                    style: const TextStyle(color: AppColors.ink),
+                                    decoration: _dec(
+                                      r'C:\scripts\job.ps1  ou  notepad.exe  ou  dir',
+                                    ),
+                                    validator: (v) =>
+                                        (v == null || v.trim().isEmpty) ? 'Obligatoire' : null,
+                                  ),
+                                ),
                               ),
-                              validator: (v) =>
-                                  (v == null || v.trim().isEmpty) ? 'Obligatoire' : null,
-                            ),
+                              const SizedBox(width: 8),
+                              Tooltip(
+                                message: 'Parcourir un fichier ou une application',
+                                child: IconButton.filled(
+                                  onPressed: _pickCommand,
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: AppColors.accent,
+                                    foregroundColor: AppColors.accentInk,
+                                  ),
+                                  icon: const Icon(Icons.folder_open),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 12),

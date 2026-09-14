@@ -20,6 +20,7 @@ class CalendarRules {
       slot: input.slot,
       unit: input.unit,
       interval: interval,
+      description: input.description.trim(),
       completed: {
         for (final key in input.completed)
           if (parseDateKey(key) != null) key,

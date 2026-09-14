@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../services/app_settings_store.dart';
 import '../services/button_store.dart';
 import '../services/calendar_store.dart';
+import '../services/jira_client.dart';
+import '../services/jira_store.dart';
 import '../services/process_launcher.dart';
 import '../services/sequence_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import 'calendar_screen.dart';
 import 'home_screen.dart';
+import 'jira_screen.dart';
+import 'options_screen.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({
@@ -16,12 +21,18 @@ class AppShell extends StatefulWidget {
     required this.sequences,
     required this.launcher,
     required this.calendar,
+    required this.settings,
+    this.jira,
+    this.jiraClient,
   });
 
   final ButtonStore store;
   final SequenceStore sequences;
   final ProcessLauncher launcher;
   final CalendarStore calendar;
+  final AppSettingsStore settings;
+  final JiraStore? jira;
+  final JiraClient? jiraClient;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -66,6 +77,21 @@ class _AppShellState extends State<AppShell> {
                       selected: _index == 1,
                       onTap: () => setState(() => _index = 1),
                     ),
+                    const SizedBox(height: 8),
+                    _SideTab(
+                      icon: Icons.view_kanban_outlined,
+                      label: 'Jira',
+                      selected: _index == 2,
+                      onTap: () => setState(() => _index = 2),
+                    ),
+                    const Spacer(),
+                    _SideTab(
+                      icon: Icons.tune_rounded,
+                      label: 'Options',
+                      selected: _index == 3,
+                      onTap: () => setState(() => _index = 3),
+                    ),
+                    const SizedBox(height: 16),
                   ],
                 ),
               ),
@@ -80,8 +106,14 @@ class _AppShellState extends State<AppShell> {
                   store: widget.store,
                   sequences: widget.sequences,
                   launcher: widget.launcher,
+                  settings: widget.settings,
                 ),
                 CalendarScreen(store: widget.calendar),
+                JiraScreen(
+                  store: widget.jira ?? JiraStore.create(),
+                  client: widget.jiraClient ?? JiraClient(),
+                ),
+                OptionsScreen(settings: widget.settings),
               ],
             ),
           ),

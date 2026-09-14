@@ -3,16 +3,21 @@ import 'package:flutter/material.dart';
 import '../services/process_launcher.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import 'lava_lamp_backdrop.dart';
 
 class ConsolePanel extends StatelessWidget {
   const ConsolePanel({
     super.key,
     required this.launcher,
     required this.logKey,
+    this.lavaLamp = true,
+    this.lavaColor = AppColors.accent,
   });
 
   final ProcessLauncher launcher;
   final GlobalKey logKey;
+  final bool lavaLamp;
+  final Color lavaColor;
 
   Color _color(String stream) {
     return switch (stream) {
@@ -77,30 +82,37 @@ class ConsolePanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Expanded(
-            child: Container(
-              key: logKey,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.logBg,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: SingleChildScrollView(
-                reverse: false,
-                child: SelectableText.rich(
-                  TextSpan(
-                    children: [
-                      for (final line in launcher.lines)
-                        TextSpan(
-                          text: line.text,
-                          style: AppText.mono(
-                            fontSize: 12,
-                            height: 1.55,
-                            color: _color(line.stream),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Stack(
+                children: [
+                  const Positioned.fill(child: ColoredBox(color: AppColors.logBg)),
+                  if (lavaLamp) Positioned.fill(child: LavaLampBackdrop(color: lavaColor)),
+                  Positioned.fill(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: SingleChildScrollView(
+                        key: logKey,
+                        reverse: false,
+                        child: SelectableText.rich(
+                          TextSpan(
+                            children: [
+                              for (final line in launcher.lines)
+                                TextSpan(
+                                  text: line.text,
+                                  style: AppText.mono(
+                                    fontSize: 12,
+                                    height: 1.55,
+                                    color: _color(line.stream),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
-                    ],
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),

@@ -106,9 +106,19 @@ class ButtonCatalog {
       ..sort((a, b) => a.sortIndex.compareTo(b.sortIndex));
     final clamped = toIndex.clamp(0, target.length);
     target.insert(clamped, button.copyWith(sectionId: sectionId));
+    for (var i = 0; i < target.length; i++) {
+      target[i] = target[i].copyWith(sortIndex: i);
+    }
     final rest = others.where((b) => b.sectionId != sectionId);
     buttons = [...rest, ...target];
     reindex();
+  }
+
+  /// Index d’insertion dans la liste sans l’élément déplacé.
+  /// [gap] = 0 devant le premier, length derrière le dernier.
+  static int insertIndex({required int from, required int gap}) {
+    if (from >= 0 && gap > from) return gap - 1;
+    return gap < 0 ? 0 : gap;
   }
 
   void addSection(ButtonSection section) {

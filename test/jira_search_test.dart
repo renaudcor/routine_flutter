@@ -1,0 +1,76 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:routine/models/jira_models.dart';
+import 'package:routine/services/jira_search.dart';
+
+void main() {
+  test('normalise l’URL Jira', () {
+    expect(normalizeJiraBaseUrl('espace.atlassian.net/'), 'https://espace.atlassian.net');
+  });
+
+  test('parse une recherche Jira', () {
+    final issues = parseJiraSearchIssues({
+      'issues': [
+        {
+          'key': 'ABC-12',
+          'fields': {
+            'summary': 'Corriger le login',
+            'status': {'id': '3', 'name': 'En cours'},
+            'issuetype': {'name': 'Bug'},
+            'priority': {'name': 'High'},
+          },
+        },
+      ],
+    });
+    expect(issues, hasLength(1));
+    expect(issues.first.key, 'ABC-12');
+    expect(issues.first.statusId, '3');
+    expect(issues.first.priority, 'High');
+  });
+
+  test('groupe les tickets selon les colonnes du board', () {
+    const columns = [
+      JiraColumn(name: 'À faire', statusIds: ['1']),
+      JiraColumn(name: 'En cours', statusIds: ['3']),
+    ];
+    const issues = [
+      JiraIssue(key: 'A-1', summary: 'x', status: 'À faire', statusId: '1'),
+      JiraIssue(key: 'A-2', summary: 'y', status: 'En cours', statusId: '3'),
+      JiraIssue(key: 'A-3', summary: 'z', status: 'Review', statusId: '9'),
+    ];
+    final grouped = groupIssuesByColumn(columns, issues);
+    expect(grouped['À faire']!.single.key, 'A-1');
+    expect(grouped['En cours']!.single.key, 'A-2');
+    expect(grouped['Autres']!.single.key, 'A-3');
+  });
+
+  test('choisit une transition vers la colonne cible', () {
+    const transitions = [
+      JiraTransition(id: '11', name: 'Start', toStatusId: '3', toStatusName: 'En cours'),
+      JiraTransition(id: '21', name: 'Done', toStatusId: '5', toStatusName: 'Terminé'),
+    ];
+    expect(
+      pickTransitionId(transitions: transitions, targetStatusIds: ['5']),
+      '21',
+    );
+    expect(
+      pickTransitionId(transitions: transitions, targetStatusIds: ['9']),
+      isNull,
+    );
+  });
+
+  test('extrait le texte d’une description ADF', () {
+    final text = adfToText({
+      'type': 'doc',
+      'content': [
+        {
+          'type': 'paragraph',
+          'content': [
+            {'type': 'text', 'text': 'Bonjour '},
+            {'type': 'text', 'text': 'Jira'},
+          ],
+        },
+      ],
+    });
+    expect(text.trim(), 'Bonjour Jira');
+  });
+}

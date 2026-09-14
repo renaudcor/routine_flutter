@@ -5,6 +5,7 @@ import '../models/action_sequence.dart';
 import '../models/button_catalog.dart';
 import '../models/button_section.dart';
 import '../models/launcher_button.dart';
+import '../services/app_settings_store.dart';
 import '../services/button_store.dart';
 import '../services/process_launcher.dart';
 import '../services/sequence_store.dart';
@@ -23,11 +24,13 @@ class HomeScreen extends StatefulWidget {
     required this.store,
     required this.sequences,
     required this.launcher,
+    required this.settings,
   });
 
   final ButtonStore store;
   final SequenceStore sequences;
   final ProcessLauncher launcher;
+  final AppSettingsStore settings;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -493,9 +496,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       await _persistCatalog();
                     },
                   );
-                  final console = ConsolePanel(
-                    launcher: widget.launcher,
-                    logKey: _logKey,
+                  final console = ListenableBuilder(
+                    listenable: widget.settings,
+                    builder: (context, _) {
+                      final opts = widget.settings.current;
+                      return ConsolePanel(
+                        launcher: widget.launcher,
+                        logKey: _logKey,
+                        lavaLamp: opts.lavaLamp,
+                        lavaColor: AppColors.parseHex(opts.lavaColor),
+                      );
+                    },
                   );
                   if (wide) {
                     return Column(
@@ -827,72 +838,214 @@ class _Board extends StatelessWidget {
         ),
       ),
       if (!section.collapsed)
-        SliverPadding(
-          padding: const EdgeInsets.only(bottom: 8),
-          sliver: SliverGrid(
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 260,
-              mainAxisExtent: 156,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-            ),
-            delegate: SliverChildBuilderDelegate(
-              (context, i) {
-                final b = items[i];
-                return DragTarget<String>(
-                  onWillAcceptWithDetails: (details) => details.data != b.id,
-                  onAcceptWithDetails: (details) =>
-                      onDropButton(details.data, section.id, i),
-                  builder: (context, candidate, _) {
-                    return DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(18),
-                        border: candidate.isNotEmpty
-                            ? Border.all(color: AppColors.accent, width: 2)
-                            : null,
-                      ),
-                      child: ButtonTile(
-                        button: b,
-                        onLaunch: () => onLaunch(b),
-                        onEdit: () => onEdit(b),
-                        dragHandle: Draggable<String>(
-                          data: b.id,
-                          feedback: Material(
-                            color: Colors.transparent,
-                            child: SizedBox(
-                              width: 220,
-                              height: 140,
-                              child: Opacity(
-                                opacity: 0.9,
-                                child: ButtonTile(
-                                  button: b,
-                                  onLaunch: () {},
-                                  onEdit: () {},
-                                ),
-                              ),
-                            ),
-                          ),
-                          childWhenDragging: const SizedBox(width: 28, height: 48),
-                          child: const Tooltip(
-                            message: 'Glisser pour réordonner',
-                            child: MouseRegion(
-                              cursor: SystemMouseCursors.grab,
-                              child: Padding(
-                                padding: EdgeInsets.fromLTRB(10, 16, 6, 16),
-                                child: Icon(Icons.drag_indicator, size: 22, color: AppColors.muted),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
-              childCount: items.length,
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _ButtonReorderGrid(
+              sectionId: section.id,
+              items: items,
+              onLaunch: onLaunch,
+              onEdit: onEdit,
+              onDropButton: onDropButton,
             ),
           ),
         ),
     ];
   }
 }
+
+class _ButtonReorderGrid extends StatefulWidget {
+  const _ButtonReorderGrid({
+    required this.sectionId,
+    required this.items,
+    required this.onLaunch,
+    required this.onEdit,
+    required this.onDropButton,
+  });
+
+  final String sectionId;
+  final List<LauncherButton> items;
+  final void Function(LauncherButton) onLaunch;
+  final void Function(LauncherButton) onEdit;
+  final void Function(String id, String sectionId, int index) onDropButton;
+
+  @override
+  State<_ButtonReorderGrid> createState() => _ButtonReorderGridState();
+}
+
+class _ButtonReorderGridState extends State<_ButtonReorderGrid> {
+  String? _draggingId;
+  int? _gap;
+
+  void _dropAtGap(String id, int gap) {
+    final from = widget.items.indexWhere((b) => b.id == id);
+    final to = ButtonCatalog.insertIndex(from: from, gap: gap);
+    widget.onDropButton(id, widget.sectionId, to);
+    if (!mounted) return;
+    setState(() {
+      _draggingId = null;
+      _gap = null;
+    });
+  }
+
+  Widget _handle(LauncherButton button) {
+    return Draggable<String>(
+      data: button.id,
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      onDragStarted: () => setState(() {
+        _draggingId = button.id;
+        _gap = null;
+      }),
+      onDraggableCanceled: (_, __) {
+        if (!mounted) return;
+        setState(() {
+          _draggingId = null;
+          _gap = null;
+        });
+      },
+      feedback: Material(
+        color: Colors.transparent,
+        child: Transform.translate(
+          offset: const Offset(-12, -24),
+          child: SizedBox(
+            width: 220,
+            height: 140,
+            child: Opacity(
+              opacity: 0.9,
+              child: ButtonTile(button: button, onLaunch: () {}, onEdit: () {}),
+            ),
+          ),
+        ),
+      ),
+      childWhenDragging: const SizedBox(width: 22, height: 48),
+      child: const Tooltip(
+        message: 'Glisser pour réordonner',
+        child: MouseRegion(
+          cursor: SystemMouseCursors.grab,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(8, 16, 4, 16),
+            child: Icon(Icons.drag_indicator, size: 22, color: AppColors.muted),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.items;
+    final dragging = _draggingId != null;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const runSpacing = 12.0;
+        const minTile = 220.0;
+        final gapW = dragging ? 24.0 : 14.0;
+        final columns =
+            ((constraints.maxWidth - gapW) / (minTile + gapW)).floor().clamp(1, 8);
+        final rows = <List<int>>[];
+        for (var i = 0; i < items.length; i += columns) {
+          rows.add([
+            for (var j = i; j < i + columns && j < items.length; j++) j,
+          ]);
+        }
+        if (rows.isEmpty) return const SizedBox.shrink();
+        return Column(
+          children: [
+            for (final row in rows)
+              Padding(
+                padding: const EdgeInsets.only(bottom: runSpacing),
+                child: SizedBox(
+                  height: 156,
+                  child: Row(
+                    children: [
+                      for (final i in row) ...[
+                        _InsertSlot(
+                          width: gapW,
+                          active: dragging && _gap == i,
+                          onHover: () {
+                            if (_gap == i) return;
+                            setState(() => _gap = i);
+                          },
+                          onDrop: (id) => _dropAtGap(id, i),
+                        ),
+                        Expanded(
+                          child: Opacity(
+                            opacity: items[i].id == _draggingId ? 0.35 : 1,
+                            child: ButtonTile(
+                              button: items[i],
+                              onLaunch: () => widget.onLaunch(items[i]),
+                              onEdit: () => widget.onEdit(items[i]),
+                              dragHandle: _handle(items[i]),
+                            ),
+                          ),
+                        ),
+                      ],
+                      _InsertSlot(
+                        width: gapW,
+                        active: dragging && _gap == row.last + 1,
+                        onHover: () {
+                          if (_gap == row.last + 1) return;
+                          setState(() => _gap = row.last + 1);
+                        },
+                        onDrop: (id) => _dropAtGap(id, row.last + 1),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _InsertSlot extends StatelessWidget {
+  const _InsertSlot({
+    required this.width,
+    required this.active,
+    required this.onHover,
+    required this.onDrop,
+  });
+
+  final double width;
+  final bool active;
+  final VoidCallback onHover;
+  final void Function(String id) onDrop;
+
+  @override
+  Widget build(BuildContext context) {
+    return DragTarget<String>(
+      onWillAcceptWithDetails: (details) => true,
+      onMove: (_) => onHover(),
+      onAcceptWithDetails: (details) => onDrop(details.data),
+      builder: (context, candidate, _) {
+        final lit = active || candidate.isNotEmpty;
+        return SizedBox(
+          width: width,
+          height: 156,
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 90),
+              width: lit ? 4 : 0,
+              height: lit ? 128 : 0,
+              decoration: BoxDecoration(
+                color: AppColors.accent,
+                borderRadius: BorderRadius.circular(99),
+                boxShadow: lit
+                    ? [
+                        BoxShadow(
+                          color: AppColors.accent.withValues(alpha: 0.5),
+                          blurRadius: 10,
+                        ),
+                      ]
+                    : null,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+

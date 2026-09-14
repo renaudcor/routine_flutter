@@ -10,6 +10,7 @@ class CalendarTask {
     required this.slot,
     this.unit = RecurrenceUnit.none,
     this.interval = 1,
+    this.description = '',
     this.completed = const {},
   });
 
@@ -19,6 +20,7 @@ class CalendarTask {
   final DaySlot slot;
   final RecurrenceUnit unit;
   final int interval;
+  final String description;
   final Set<String> completed;
 
   bool isDoneOn(DateTime date) => completed.contains(dateKey(date));
@@ -30,6 +32,7 @@ class CalendarTask {
     DaySlot? slot,
     RecurrenceUnit? unit,
     int? interval,
+    String? description,
     Set<String>? completed,
   }) {
     return CalendarTask(
@@ -39,6 +42,7 @@ class CalendarTask {
       slot: slot ?? this.slot,
       unit: unit ?? this.unit,
       interval: interval ?? this.interval,
+      description: description ?? this.description,
       completed: completed ?? this.completed,
     );
   }
@@ -57,6 +61,7 @@ class CalendarTask {
         'slot': slot.name,
         'unit': unit.name,
         'interval': interval,
+        'description': description,
         'completed': completed.toList()..sort(),
       };
 
@@ -71,6 +76,7 @@ class CalendarTask {
         orElse: () => RecurrenceUnit.none,
       ),
       interval: json['interval'] as int? ?? 1,
+      description: json['description'] as String? ?? '',
       completed: {
         for (final e in (json['completed'] as List? ?? []))
           if (e is String && e.isNotEmpty) e,

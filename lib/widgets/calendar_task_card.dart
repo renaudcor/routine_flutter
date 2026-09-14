@@ -12,13 +12,17 @@ class CalendarTaskCard extends StatefulWidget {
     required this.task,
     required this.done,
     required this.onToggle,
+    required this.onEdit,
     required this.onSecondary,
+    this.dragHandle,
   });
 
   final CalendarTask task;
   final bool done;
   final VoidCallback onToggle;
+  final VoidCallback onEdit;
   final GestureTapDownCallback onSecondary;
+  final Widget? dragHandle;
 
   @override
   State<CalendarTaskCard> createState() => _CalendarTaskCardState();
@@ -58,7 +62,7 @@ class _CalendarTaskCardState extends State<CalendarTaskCard>
     final done = widget.done;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: widget.onToggle,
+      onTap: widget.onEdit,
       onSecondaryTapDown: widget.onSecondary,
       child: AnimatedBuilder(
         animation: _burst,
@@ -69,12 +73,12 @@ class _CalendarTaskCardState extends State<CalendarTaskCard>
               AnimatedContainer(
                 duration: const Duration(milliseconds: 280),
                 curve: Curves.easeOutCubic,
-                padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
                 decoration: BoxDecoration(
                   color: done
                       ? const Color(0x332A3A18)
                       : AppColors.bg.withValues(alpha: 0.72),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: done ? AppColors.accent.withValues(alpha: 0.55) : AppColors.line,
                   ),
@@ -88,28 +92,56 @@ class _CalendarTaskCardState extends State<CalendarTaskCard>
                       : null,
                 ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _CheckMark(done: done, t: done ? 1 : 0),
-                    const SizedBox(width: 8),
+                    if (widget.dragHandle != null) widget.dragHandle!,
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: widget.onToggle,
+                        onSecondaryTapDown: widget.onSecondary,
+                        child: _CheckMark(done: done, t: done ? 1 : 0),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
                     Expanded(
-                      child: AnimatedDefaultTextStyle(
-                        duration: const Duration(milliseconds: 240),
-                        style: AppText.outfit(
-                          fontSize: 13,
-                          fontWeight: done ? FontWeight.w500 : FontWeight.w600,
-                          color: done ? AppColors.muted : AppColors.ink,
-                          height: 1.2,
-                        ),
-                        child: Text(
-                          widget.task.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            decoration: done ? TextDecoration.lineThrough : TextDecoration.none,
-                            decorationColor: AppColors.accent,
-                            decorationThickness: 2,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AnimatedDefaultTextStyle(
+                            duration: const Duration(milliseconds: 240),
+                            style: AppText.outfit(
+                              fontSize: 15,
+                              fontWeight: done ? FontWeight.w500 : FontWeight.w700,
+                              color: done ? AppColors.muted : AppColors.ink,
+                              height: 1.25,
+                            ),
+                            child: Text(
+                              widget.task.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                decoration: done ? TextDecoration.lineThrough : TextDecoration.none,
+                                decorationColor: AppColors.accent,
+                                decorationThickness: 2,
+                              ),
+                            ),
                           ),
-                        ),
+                          if (widget.task.description.trim().isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              widget.task.description.trim(),
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.outfit(
+                                fontSize: 12,
+                                height: 1.35,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ],
@@ -141,8 +173,8 @@ class _CheckMark extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 280),
-      width: 22,
-      height: 22,
+      width: 26,
+      height: 26,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: done ? AppColors.accent : Colors.transparent,

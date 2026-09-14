@@ -23,6 +23,7 @@ class TaskEditorDialog extends StatefulWidget {
 
 class _TaskEditorDialogState extends State<TaskEditorDialog> {
   late final TextEditingController _title;
+  late final TextEditingController _description;
   late final TextEditingController _interval;
   late RecurrenceUnit _unit;
   late DaySlot _slot;
@@ -32,6 +33,7 @@ class _TaskEditorDialogState extends State<TaskEditorDialog> {
     super.initState();
     final t = widget.existing;
     _title = TextEditingController(text: t?.title ?? '');
+    _description = TextEditingController(text: t?.description ?? '');
     _interval = TextEditingController(text: '${t?.interval ?? 1}');
     _unit = t?.unit ?? RecurrenceUnit.none;
     _slot = t?.slot ?? widget.slot;
@@ -40,6 +42,7 @@ class _TaskEditorDialogState extends State<TaskEditorDialog> {
   @override
   void dispose() {
     _title.dispose();
+    _description.dispose();
     _interval.dispose();
     super.dispose();
   }
@@ -67,6 +70,7 @@ class _TaskEditorDialogState extends State<TaskEditorDialog> {
         slot: _slot,
         unit: _unit,
         interval: int.tryParse(_interval.text.trim()) ?? 1,
+        description: _description.text,
         completed: widget.existing?.completed ?? const {},
       ),
     );
@@ -109,6 +113,25 @@ class _TaskEditorDialogState extends State<TaskEditorDialog> {
                   ),
                 ),
                 onSubmitted: (_) => _submit(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            DoubleOutlineFocus(
+              child: TextField(
+                controller: _description,
+                minLines: 2,
+                maxLines: 4,
+                style: const TextStyle(color: AppColors.ink),
+                decoration: InputDecoration(
+                  hintText: 'Description visible dans l’agenda',
+                  hintStyle: const TextStyle(color: AppColors.muted),
+                  filled: true,
+                  fillColor: AppColors.bg,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: AppColors.line),
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 16),

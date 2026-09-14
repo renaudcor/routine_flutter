@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'screens/app_shell.dart';
+import 'services/app_settings_store.dart';
 import 'services/button_store.dart';
 import 'services/calendar_store.dart';
 import 'services/process_launcher.dart';
@@ -11,10 +12,13 @@ import 'theme/app_text.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  final settings = AppSettingsStore.create();
+  settings.load();
   runApp(RoutineApp(
     store: ButtonStore.create(),
     sequences: SequenceStore.create(),
     calendar: CalendarStore.create(),
+    settings: settings,
     launcher: ProcessLauncher(),
   ));
 }
@@ -25,12 +29,14 @@ class RoutineApp extends StatelessWidget {
     required this.store,
     required this.sequences,
     required this.calendar,
+    required this.settings,
     required this.launcher,
   });
 
   final ButtonStore store;
   final SequenceStore sequences;
   final CalendarStore calendar;
+  final AppSettingsStore settings;
   final ProcessLauncher launcher;
 
   @override
@@ -72,6 +78,7 @@ class RoutineApp extends StatelessWidget {
               store: store,
               sequences: sequences,
               calendar: calendar,
+              settings: settings,
               launcher: launcher,
             ),
           ),

@@ -26,6 +26,8 @@ class AppDataPaths {
   static File buttonsFile() => File(p.join(root().path, 'buttons.json'));
   static File sequencesFile() => File(p.join(root().path, 'sequences.json'));
   static File calendarFile() => File(p.join(root().path, 'calendar.json'));
+  static File jiraFile() => File(p.join(root().path, 'jira.json'));
+  static File settingsFile() => File(p.join(root().path, 'settings.json'));
   static Directory iconsDir() => Directory(p.join(root().path, 'icons'));
 
   /// Copie une ancienne sauvegarde collée à l’exe, puis la retire du dossier

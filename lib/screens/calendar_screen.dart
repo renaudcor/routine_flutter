@@ -112,6 +112,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
     await _persist(reload: false);
   }
 
+  Future<void> _moveTask(String id, DateTime date, DaySlot slot) async {
+    final index = _book.tasks.indexWhere((t) => t.id == id);
+    if (index < 0) return;
+    final task = _book.tasks[index];
+    final day = dateOnly(date);
+    if (dateOnly(task.startDate) == day && task.slot == slot) return;
+    setState(() {
+      _book.tasks[index] = task.copyWith(startDate: day, slot: slot);
+    });
+    await _persist(reload: false);
+  }
+
   void _toggleWeekday(int weekday) {
     final next = {..._book.visibleWeekdays};
     if (next.contains(weekday)) {
@@ -307,6 +319,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                         tasks: _book.tasks,
                                         onAdd: (slot) => _editTask(date: days[i], slot: slot),
                                         onToggle: (task) => _toggle(task, days[i]),
+                                        onEdit: (task) => _editTask(
+                                          date: days[i],
+                                          slot: task.slot,
+                                          existing: task,
+                                        ),
+                                        onMove: (id, slot) => _moveTask(id, days[i], slot),
                                         onSecondary: (pos, slot, task) => _onSecondary(
                                           globalPosition: pos,
                                           date: days[i],
@@ -338,6 +356,8 @@ class _DayColumn extends StatelessWidget {
     required this.tasks,
     required this.onAdd,
     required this.onToggle,
+    required this.onEdit,
+    required this.onMove,
     required this.onSecondary,
   });
 
@@ -347,6 +367,8 @@ class _DayColumn extends StatelessWidget {
   final List<CalendarTask> tasks;
   final void Function(DaySlot slot) onAdd;
   final void Function(CalendarTask task) onToggle;
+  final void Function(CalendarTask task) onEdit;
+  final void Function(String id, DaySlot slot) onMove;
   final void Function(Offset globalPosition, DaySlot slot, CalendarTask? task) onSecondary;
 
   @override
@@ -395,6 +417,8 @@ class _DayColumn extends StatelessWidget {
             tasks: CalendarOccurrences.forSlot(tasks: tasks, date: date, slot: DaySlot.morning),
             onAdd: () => onAdd(DaySlot.morning),
             onToggle: onToggle,
+            onEdit: onEdit,
+            onMove: onMove,
             onSecondary: onSecondary,
           ),
         ),
@@ -407,6 +431,8 @@ class _DayColumn extends StatelessWidget {
             tasks: CalendarOccurrences.forSlot(tasks: tasks, date: date, slot: DaySlot.afternoon),
             onAdd: () => onAdd(DaySlot.afternoon),
             onToggle: onToggle,
+            onEdit: onEdit,
+            onMove: onMove,
             onSecondary: onSecondary,
           ),
         ),
@@ -423,6 +449,8 @@ class _SlotPane extends StatelessWidget {
     required this.tasks,
     required this.onAdd,
     required this.onToggle,
+    required this.onEdit,
+    required this.onMove,
     required this.onSecondary,
   });
 
@@ -432,6 +460,8 @@ class _SlotPane extends StatelessWidget {
   final List<CalendarTask> tasks;
   final VoidCallback onAdd;
   final void Function(CalendarTask task) onToggle;
+  final void Function(CalendarTask task) onEdit;
+  final void Function(String id, DaySlot slot) onMove;
   final void Function(Offset globalPosition, DaySlot slot, CalendarTask? task) onSecondary;
 
   @override
@@ -462,31 +492,107 @@ class _SlotPane extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onAdd,
-              onSecondaryTapDown: (d) => onSecondary(d.globalPosition, slot, null),
-              child: tasks.isEmpty
-                  ? Center(
-                      child: Text(
-                        'Clic pour ajouter',
-                        textAlign: TextAlign.center,
-                        style: AppText.outfit(fontSize: 12, color: AppColors.muted.withValues(alpha: 0.7)),
-                      ),
-                    )
-                  : ListView.separated(
-                      itemCount: tasks.length,
-                      separatorBuilder: (context, index) => const SizedBox(height: 8),
-                      itemBuilder: (context, i) {
-                        final task = tasks[i];
-                        return CalendarTaskCard(
-                          task: task,
-                          done: task.isDoneOn(date),
-                          onToggle: () => onToggle(task),
-                          onSecondary: (d) => onSecondary(d.globalPosition, slot, task),
-                        );
-                      },
-                    ),
+            child: DragTarget<String>(
+              onWillAcceptWithDetails: (details) => true,
+              onAcceptWithDetails: (details) => onMove(details.data, slot),
+              builder: (context, candidate, _) {
+                return DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: candidate.isNotEmpty
+                        ? Border.all(color: AppColors.accent, width: 2)
+                        : null,
+                  ),
+                  child: tasks.isEmpty
+                      ? GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onAdd,
+                          onSecondaryTapDown: (d) => onSecondary(d.globalPosition, slot, null),
+                          child: Center(
+                            child: Text(
+                              candidate.isNotEmpty ? 'Déposer ici' : 'Clic pour ajouter',
+                              textAlign: TextAlign.center,
+                              style: AppText.outfit(
+                                fontSize: 12,
+                                color: AppColors.muted.withValues(alpha: 0.7),
+                              ),
+                            ),
+                          ),
+                        )
+                      : CustomScrollView(
+                          slivers: [
+                            SliverPadding(
+                              padding: const EdgeInsets.all(4),
+                              sliver: SliverList(
+                                delegate: SliverChildBuilderDelegate(
+                                  (context, i) {
+                                    final taskIndex = i ~/ 2;
+                                    if (i.isOdd) return const SizedBox(height: 10);
+                                    final task = tasks[taskIndex];
+                                    return CalendarTaskCard(
+                                      task: task,
+                                      done: task.isDoneOn(date),
+                                      onToggle: () => onToggle(task),
+                                      onEdit: () => onEdit(task),
+                                      onSecondary: (d) =>
+                                          onSecondary(d.globalPosition, slot, task),
+                                      dragHandle: GestureDetector(
+                                        onSecondaryTapDown: (d) =>
+                                            onSecondary(d.globalPosition, slot, task),
+                                        child: Draggable<String>(
+                                        data: task.id,
+                                        dragAnchorStrategy: pointerDragAnchorStrategy,
+                                        feedback: Material(
+                                          color: Colors.transparent,
+                                          child: SizedBox(
+                                            width: 220,
+                                            child: Opacity(
+                                              opacity: 0.92,
+                                              child: CalendarTaskCard(
+                                                task: task,
+                                                done: task.isDoneOn(date),
+                                                onToggle: () {},
+                                                onEdit: () {},
+                                                onSecondary: (_) {},
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        child: const Tooltip(
+                                          message: 'Glisser vers une autre demi-journée',
+                                          child: MouseRegion(
+                                            cursor: SystemMouseCursors.grab,
+                                            child: Padding(
+                                              padding: EdgeInsets.only(right: 6, top: 2),
+                                              child: Icon(
+                                                Icons.drag_indicator,
+                                                size: 20,
+                                                color: AppColors.muted,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                                childCount: tasks.isEmpty ? 0 : tasks.length * 2 - 1,
+                                ),
+                              ),
+                            ),
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: onAdd,
+                                onSecondaryTapDown: (d) =>
+                                    onSecondary(d.globalPosition, slot, null),
+                              ),
+                            ),
+                          ],
+                        ),
+                );
+              },
             ),
           ),
         ],
