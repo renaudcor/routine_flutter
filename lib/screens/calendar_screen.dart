@@ -1,18 +1,30 @@
 import 'package:flutter/material.dart';
 
 import '../models/calendar_task.dart';
+import '../services/app_settings_store.dart';
 import '../services/calendar_occurrences.dart';
 import '../services/calendar_rules.dart';
 import '../services/calendar_store.dart';
+import '../services/notes_navigator.dart';
+import '../services/notes_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import '../widgets/calendar_task_card.dart';
 import '../widgets/task_editor_dialog.dart';
 
 class CalendarScreen extends StatefulWidget {
-  const CalendarScreen({super.key, required this.store});
+  const CalendarScreen({
+    super.key,
+    required this.store,
+    required this.settings,
+    required this.notesNav,
+    required this.onOpenJournal,
+  });
 
   final CalendarStore store;
+  final AppSettingsStore settings;
+  final NotesNavigator notesNav;
+  final VoidCallback onOpenJournal;
 
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
@@ -42,12 +54,30 @@ class _CalendarScreenState extends State<CalendarScreen> {
   @override
   void initState() {
     super.initState();
+    widget.notesNav.addListener(_onNotesNav);
     _load();
+  }
+
+  @override
+  void dispose() {
+    widget.notesNav.removeListener(_onNotesNav);
+    super.dispose();
+  }
+
+  void _onNotesNav() {
+    if (mounted) setState(() {});
+  }
+
+  void _openJournal(DateTime date) {
+    widget.notesNav.openJournal(date);
+    widget.onOpenJournal();
   }
 
   Future<void> _load() async {
     try {
       final book = await widget.store.read();
+      final keys = await NotesStore.fromSettings(widget.settings.current).journalDateKeys();
+      widget.notesNav.setFilledJournalDays(keys);
       setState(() {
         _book = book;
         _error = null;
@@ -317,6 +347,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                         isToday: days[i] == today,
                                         dayLabel: _dayShort[days[i].weekday - 1],
                                         tasks: _book.tasks,
+                                        hasJournal: widget.notesNav.filledJournalDays
+                                            .contains(dateKey(days[i])),
+                                        onOpenJournal: () => _openJournal(days[i]),
                                         onAdd: (slot) => _editTask(date: days[i], slot: slot),
                                         onToggle: (task) => _toggle(task, days[i]),
                                         onEdit: (task) => _editTask(
@@ -354,6 +387,8 @@ class _DayColumn extends StatelessWidget {
     required this.isToday,
     required this.dayLabel,
     required this.tasks,
+    required this.hasJournal,
+    required this.onOpenJournal,
     required this.onAdd,
     required this.onToggle,
     required this.onEdit,
@@ -365,6 +400,8 @@ class _DayColumn extends StatelessWidget {
   final bool isToday;
   final String dayLabel;
   final List<CalendarTask> tasks;
+  final bool hasJournal;
+  final VoidCallback onOpenJournal;
   final void Function(DaySlot slot) onAdd;
   final void Function(CalendarTask task) onToggle;
   final void Function(CalendarTask task) onEdit;
@@ -409,6 +446,13 @@ class _DayColumn extends StatelessWidget {
           ),
         ),
         const Divider(height: 1, color: AppColors.line),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+          child: _JournalDayCard(
+            filled: hasJournal,
+            onTap: onOpenJournal,
+          ),
+        ),
         Expanded(
           child: _SlotPane(
             label: 'Matin',
@@ -596,6 +640,61 @@ class _SlotPane extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _JournalDayCard extends StatelessWidget {
+  const _JournalDayCard({
+    required this.filled,
+    required this.onTap,
+  });
+
+  final bool filled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          decoration: BoxDecoration(
+            color: filled
+                ? AppColors.accent.withValues(alpha: 0.16)
+                : AppColors.bg.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: filled ? AppColors.accent.withValues(alpha: 0.5) : AppColors.line,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.auto_stories_outlined,
+                size: 16,
+                color: filled ? AppColors.accent : AppColors.muted,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  filled ? 'Journal' : 'Journal…',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.outfit(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: filled ? AppColors.ink : AppColors.muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

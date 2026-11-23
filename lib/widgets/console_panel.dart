@@ -116,8 +116,107 @@ class ConsolePanel extends StatelessWidget {
               ),
             ),
           ),
+          if (launcher.running) ...[
+            const SizedBox(height: 10),
+            if (launcher.canSendInput)
+              _StdinBar(launcher: launcher)
+            else if (launcher.stdinUnavailableNative)
+              Text(
+                'La saisie prédéfinie n’est pas disponible dans un terminal Windows natif.',
+                style: AppText.outfit(fontSize: 12, color: AppColors.muted),
+              ),
+          ],
         ],
       ),
+    );
+  }
+}
+
+class _StdinBar extends StatefulWidget {
+  const _StdinBar({required this.launcher});
+
+  final ProcessLauncher launcher;
+
+  @override
+  State<_StdinBar> createState() => _StdinBarState();
+}
+
+class _StdinBarState extends State<_StdinBar> {
+  late final TextEditingController _input;
+
+  @override
+  void initState() {
+    super.initState();
+    _input = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  void _send([String? value]) {
+    final text = (value ?? _input.text);
+    widget.launcher.sendInput(text);
+    _input.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final presets = widget.launcher.currentStdinPresets;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (presets.isNotEmpty)
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final preset in presets)
+                ActionChip(
+                  label: Text(preset.display),
+                  backgroundColor: AppColors.bg,
+                  side: const BorderSide(color: AppColors.line),
+                  labelStyle: const TextStyle(color: AppColors.ink),
+                  onPressed: () => _send(preset.value),
+                ),
+            ],
+          ),
+        if (presets.isNotEmpty) const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _input,
+                style: AppText.mono(fontSize: 13, color: AppColors.logInk),
+                decoration: InputDecoration(
+                  hintText: 'Répondre au script…',
+                  hintStyle: AppText.mono(fontSize: 13, color: AppColors.muted),
+                  filled: true,
+                  fillColor: AppColors.logBg,
+                  isDense: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: AppColors.line),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                ),
+                onSubmitted: _send,
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              onPressed: () => _send(),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.accent,
+                foregroundColor: AppColors.accentInk,
+              ),
+              child: const Text('Envoyer'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

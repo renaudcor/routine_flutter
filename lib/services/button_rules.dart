@@ -2,6 +2,7 @@ import 'package:uuid/uuid.dart';
 
 import '../models/button_section.dart';
 import '../models/launcher_button.dart';
+import 'arg_slots.dart';
 
 class ButtonRules {
   static const _uuid = Uuid();
@@ -33,6 +34,8 @@ class ButtonRules {
       mode: mode,
       confirm: input.confirm,
       askArgs: input.askArgs,
+      argSlots: ArgSlots.sanitizeSlots(input.argSlots),
+      stdinPresets: ArgSlots.sanitizePresets(input.stdinPresets),
       sectionId: sectionId,
       sortIndex: input.sortIndex,
       iconPreset: input.iconPreset.trim(),

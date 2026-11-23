@@ -1,4 +1,7 @@
+import 'arg_slot.dart';
 import 'button_section.dart';
+
+export 'arg_slot.dart';
 
 class LauncherButton {
   const LauncherButton({
@@ -12,6 +15,8 @@ class LauncherButton {
     this.mode = 'auto',
     this.confirm = false,
     this.askArgs = false,
+    this.argSlots = const [],
+    this.stdinPresets = const [],
     this.sectionId = ButtonSection.generalId,
     this.sortIndex = 0,
     this.iconPreset = '',
@@ -29,6 +34,8 @@ class LauncherButton {
   final String mode;
   final bool confirm;
   final bool askArgs;
+  final List<ArgSlot> argSlots;
+  final List<StdinPreset> stdinPresets;
   final String sectionId;
   final int sortIndex;
   final String iconPreset;
@@ -49,6 +56,8 @@ class LauncherButton {
     String? mode,
     bool? confirm,
     bool? askArgs,
+    List<ArgSlot>? argSlots,
+    List<StdinPreset>? stdinPresets,
     String? sectionId,
     int? sortIndex,
     String? iconPreset,
@@ -66,6 +75,8 @@ class LauncherButton {
       mode: mode ?? this.mode,
       confirm: confirm ?? this.confirm,
       askArgs: askArgs ?? this.askArgs,
+      argSlots: argSlots ?? this.argSlots,
+      stdinPresets: stdinPresets ?? this.stdinPresets,
       sectionId: sectionId ?? this.sectionId,
       sortIndex: sortIndex ?? this.sortIndex,
       iconPreset: iconPreset ?? this.iconPreset,
@@ -85,6 +96,8 @@ class LauncherButton {
         'mode': mode,
         'confirm': confirm,
         'askArgs': askArgs,
+        'argSlots': [for (final slot in argSlots) slot.toJson()],
+        'stdinPresets': [for (final preset in stdinPresets) preset.toJson()],
         'sectionId': sectionId,
         'sortIndex': sortIndex,
         'iconPreset': iconPreset,
@@ -104,6 +117,8 @@ class LauncherButton {
       mode: json['mode'] as String? ?? 'auto',
       confirm: json['confirm'] as bool? ?? false,
       askArgs: json['askArgs'] as bool? ?? false,
+      argSlots: _slotsFromJson(json['argSlots']),
+      stdinPresets: _presetsFromJson(json['stdinPresets']),
       sectionId: json['sectionId'] as String? ?? ButtonSection.generalId,
       sortIndex: json['sortIndex'] as int? ?? 0,
       iconPreset: json['iconPreset'] as String? ?? '',
@@ -111,4 +126,20 @@ class LauncherButton {
       output: json['output'] as String? ?? 'app',
     );
   }
+}
+
+List<ArgSlot> _slotsFromJson(dynamic raw) {
+  if (raw is! List) return const [];
+  return [
+    for (final item in raw)
+      if (item is Map) ArgSlot.fromJson(Map<String, dynamic>.from(item)),
+  ];
+}
+
+List<StdinPreset> _presetsFromJson(dynamic raw) {
+  if (raw is! List) return const [];
+  return [
+    for (final item in raw)
+      if (item is Map) StdinPreset.fromJson(Map<String, dynamic>.from(item)),
+  ];
 }

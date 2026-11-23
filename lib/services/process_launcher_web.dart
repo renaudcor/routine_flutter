@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../models/action_sequence.dart';
 import '../models/launcher_button.dart';
+import 'arg_slots.dart';
 import 'log_line.dart';
 
 export 'log_line.dart';
@@ -18,6 +19,9 @@ class ProcessLauncher extends ChangeNotifier {
   String? currentRunId;
   String consoleTitle = 'En attente';
   bool running = false;
+  bool canSendInput = false;
+  bool stdinUnavailableNative = false;
+  List<StdinPreset> currentStdinPresets = const [];
   final List<LogLine> lines = [];
 
   Future<int?> launch(
@@ -33,6 +37,9 @@ class ProcessLauncher extends ChangeNotifier {
     currentRunId = runId;
     if (endRunning) consoleTitle = button.title;
     running = true;
+    canSendInput = !button.usesNativeTerminal;
+    stdinUnavailableNative = !canSendInput;
+    currentStdinPresets = canSendInput ? button.stdinPresets : const [];
     final extra = extraArgs.trim().isEmpty ? '' : ' $extraArgs';
     if (resetLog) lines.clear();
     if (resetLog) {
@@ -55,6 +62,7 @@ class ProcessLauncher extends ChangeNotifier {
     _fakeDone = Timer(const Duration(milliseconds: 500), () {
       if (currentRunId != runId) return;
       lines.add(const LogLine(stream: 'system', text: '\n[simulé, code 0]\n'));
+      canSendInput = false;
       if (endRunning) running = false;
       notifyListeners();
       if (!waiting.isCompleted) waiting.complete(_cancelled ? null : 0);
@@ -100,17 +108,35 @@ class ProcessLauncher extends ChangeNotifier {
         text: '\n— étape ${i + 1} : ${button.title}\n',
       ));
       notifyListeners();
-      previousCode = await launch(button, resetLog: false, endRunning: false);
+      previousCode = await launch(
+        button,
+        extraArgs: ArgSlots.defaultExtra(button),
+        resetLog: false,
+        endRunning: false,
+      );
       if (_cancelled) break;
     }
     running = false;
+    canSendInput = false;
     notifyListeners();
+  }
+
+  bool sendInput(String text) {
+    if (!canSendInput) return false;
+    lines.add(LogLine(stream: 'system', text: '> $text\n'));
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> revealInExplorer(LauncherButton button) async {
+    throw StateError('L’explorateur n’est disponible que dans routine.exe.');
   }
 
   Future<void> stop() async {
     _cancelled = true;
     _fakeDone?.cancel();
     running = false;
+    canSendInput = false;
     if (_waiting != null && !_waiting!.isCompleted) {
       _waiting!.complete(null);
     }

@@ -6,7 +6,9 @@ import 'package:uuid/uuid.dart';
 
 import '../models/action_sequence.dart';
 import '../models/launcher_button.dart';
+import 'arg_slots.dart';
 import 'log_line.dart';
+import 'reveal_path.dart';
 import 'spawn_resolver.dart';
 
 export 'log_line.dart';
@@ -19,6 +21,9 @@ class ProcessLauncher extends ChangeNotifier {
   String? currentRunId;
   String consoleTitle = 'En attente';
   bool running = false;
+  bool canSendInput = false;
+  bool stdinUnavailableNative = false;
+  List<StdinPreset> currentStdinPresets = const [];
   final List<LogLine> lines = [];
 
   Future<int?> launch(
@@ -33,9 +38,12 @@ class ProcessLauncher extends ChangeNotifier {
     currentRunId = runId;
     if (endRunning) consoleTitle = button.title;
     running = true;
+    canSendInput = !button.usesNativeTerminal && !spec.openAssociated;
+    stdinUnavailableNative = !canSendInput;
+    currentStdinPresets = canSendInput ? button.stdinPresets : const [];
     if (resetLog) lines.clear();
 
-    if (button.usesNativeTerminal) {
+    if (button.usesNativeTerminal && !spec.openAssociated) {
       return _launchNative(
         button,
         spec,
@@ -61,6 +69,7 @@ class ProcessLauncher extends ChangeNotifier {
       );
     } catch (e) {
       lines.add(LogLine(stream: 'stderr', text: '$e\n'));
+      canSendInput = false;
       if (endRunning) running = false;
       notifyListeners();
       return 1;
@@ -72,9 +81,12 @@ class ProcessLauncher extends ChangeNotifier {
     final code = await process.exitCode;
     _processes.remove(runId);
     if (currentRunId == runId) {
+      canSendInput = false;
       _append(runId, 'system', '\n[terminé, code $code]\n');
       if (endRunning) {
         running = false;
+        notifyListeners();
+      } else {
         notifyListeners();
       }
     }
@@ -108,6 +120,7 @@ class ProcessLauncher extends ChangeNotifier {
           stream: 'system',
           text: '[ouvert dans un terminal Windows]\n',
         ));
+        canSendInput = false;
         if (endRunning) running = false;
         notifyListeners();
         return 0;
@@ -121,12 +134,14 @@ class ProcessLauncher extends ChangeNotifier {
       _processes[runId] = process;
       final code = await process.exitCode;
       _processes.remove(runId);
+      canSendInput = false;
       lines.add(LogLine(stream: 'system', text: '\n[terminé, code $code]\n'));
       if (endRunning) running = false;
       notifyListeners();
       return _cancelled ? null : code;
     } catch (e) {
       lines.add(LogLine(stream: 'stderr', text: '$e\n'));
+      canSendInput = false;
       if (endRunning) running = false;
       notifyListeners();
       return 1;
@@ -184,6 +199,7 @@ class ProcessLauncher extends ChangeNotifier {
       notifyListeners();
       previousCode = await launch(
         button,
+        extraArgs: ArgSlots.defaultExtra(button),
         resetLog: false,
         endRunning: false,
       );
@@ -200,11 +216,65 @@ class ProcessLauncher extends ChangeNotifier {
       ));
     }
     running = false;
+    canSendInput = false;
     notifyListeners();
+  }
+
+  bool sendInput(String text) {
+    final runId = currentRunId;
+    if (!canSendInput || runId == null) return false;
+    final process = _processes[runId];
+    if (process == null) return false;
+    try {
+      process.stdin.writeln(text);
+      process.stdin.flush();
+      _append(runId, 'system', '> $text\n');
+      return true;
+    } catch (e) {
+      _append(runId, 'stderr', 'Impossible d’envoyer la saisie : $e\n');
+      return false;
+    }
+  }
+
+  Future<void> revealInExplorer(LauncherButton button) async {
+    var target = RevealPath.unquote(button.command);
+    if (target.toLowerCase().endsWith('.lnk')) {
+      target = await _shortcutTarget(target) ?? target;
+    }
+    if (target.isNotEmpty && await Directory(target).exists()) {
+      await Process.start('explorer.exe', [target]);
+      return;
+    }
+    if (target.isNotEmpty && await File(target).exists()) {
+      await Process.start('explorer.exe', ['/select,', target]);
+      return;
+    }
+    final cwd = RevealPath.unquote(button.cwd);
+    if (cwd.isNotEmpty && await Directory(cwd).exists()) {
+      await Process.start('explorer.exe', [cwd]);
+      return;
+    }
+    throw StateError('Impossible d’ouvrir l’emplacement de « ${button.title} ».');
+  }
+
+  Future<String?> _shortcutTarget(String lnk) async {
+    final escaped = lnk.replaceAll("'", "''");
+    final result = await Process.run(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-Command',
+        "(New-Object -ComObject WScript.Shell).CreateShortcut('$escaped').TargetPath",
+      ],
+    );
+    if (result.exitCode != 0) return null;
+    final out = '${result.stdout}'.trim();
+    return out.isEmpty ? null : out;
   }
 
   Future<void> stop() async {
     _cancelled = true;
+    canSendInput = false;
     final runId = currentRunId;
     if (runId == null) return;
     final process = _processes[runId];

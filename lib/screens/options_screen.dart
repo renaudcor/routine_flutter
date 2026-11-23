@@ -1,9 +1,13 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../services/app_settings_store.dart';
+import '../services/notes_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import '../widgets/lava_lamp_backdrop.dart';
+import '../widgets/update_card.dart';
 
 class OptionsScreen extends StatelessWidget {
   const OptionsScreen({super.key, required this.settings});
@@ -48,8 +52,9 @@ class OptionsScreen extends StatelessWidget {
                 builder: (context, _) {
                   final current = settings.current;
                   final color = AppColors.parseHex(current.lavaColor);
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  final notesFolder = NotesStore.resolveFolder(current);
+                  final customFolder = current.notesFolder.trim().isNotEmpty;
+                  return ListView(
                     children: [
                       Text(
                         'RÉGLAGES',
@@ -80,24 +85,27 @@ class OptionsScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            SwitchListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(
-                                'Lampe à lave dans la console',
-                                style: AppText.outfit(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.ink,
+                            Material(
+                              color: Colors.transparent,
+                              child: SwitchListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(
+                                  'Lampe à lave dans la console',
+                                  style: AppText.outfit(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.ink,
+                                  ),
                                 ),
+                                subtitle: Text(
+                                  'Bulles discrètes derrière le journal',
+                                  style: AppText.outfit(fontSize: 13, color: AppColors.muted),
+                                ),
+                                activeThumbColor: AppColors.accentInk,
+                                activeTrackColor: AppColors.accent,
+                                value: current.lavaLamp,
+                                onChanged: (v) => settings.update(current.copyWith(lavaLamp: v)),
                               ),
-                              subtitle: Text(
-                                'Bulles discrètes derrière le journal',
-                                style: AppText.outfit(fontSize: 13, color: AppColors.muted),
-                              ),
-                              activeThumbColor: AppColors.accentInk,
-                              activeTrackColor: AppColors.accent,
-                              value: current.lavaLamp,
-                              onChanged: (v) => settings.update(current.copyWith(lavaLamp: v)),
                             ),
                             const SizedBox(height: 8),
                             Text(
@@ -156,6 +164,77 @@ class OptionsScreen extends StatelessWidget {
                                 ),
                               ),
                             ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      const UpdateCard(),
+                      const SizedBox(height: 18),
+                      Container(
+                        width: 560,
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: AppColors.card.withValues(alpha: 0.88),
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: AppColors.line),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Notes',
+                              style: AppText.outfit(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Chaque note est un fichier Markdown dans ce dossier.',
+                              style: AppText.outfit(fontSize: 13, color: AppColors.muted),
+                            ),
+                            const SizedBox(height: 12),
+                            SelectableText(
+                              notesFolder,
+                              style: AppText.mono(fontSize: 12, color: AppColors.logInk),
+                            ),
+                            const SizedBox(height: 12),
+                            if (!kIsWeb)
+                              Row(
+                                children: [
+                                  FilledButton(
+                                    onPressed: () async {
+                                      final dir = await FilePicker.platform.getDirectoryPath(
+                                        dialogTitle: 'Dossier des notes',
+                                        initialDirectory: notesFolder,
+                                      );
+                                      if (dir == null || dir.trim().isEmpty) return;
+                                      await settings.update(
+                                        current.copyWith(notesFolder: dir.trim()),
+                                      );
+                                    },
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: AppColors.accent,
+                                      foregroundColor: AppColors.accentInk,
+                                      shape: const StadiumBorder(),
+                                    ),
+                                    child: const Text('Parcourir'),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  TextButton(
+                                    onPressed: customFolder
+                                        ? () => settings.update(current.copyWith(notesFolder: ''))
+                                        : null,
+                                    child: const Text('Dossier par défaut'),
+                                  ),
+                                ],
+                              )
+                            else
+                              Text(
+                                'Le choix du dossier n’est pas disponible dans l’aperçu web.',
+                                style: AppText.outfit(fontSize: 13, color: AppColors.muted),
+                              ),
                           ],
                         ),
                       ),

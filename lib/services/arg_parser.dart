@@ -23,9 +23,13 @@ class SpawnSpec {
     required this.fileName,
     required this.arguments,
     this.workingDirectory,
+    this.openAssociated = false,
   });
 
   final String fileName;
   final List<String> arguments;
   final String? workingDirectory;
+
+  /// Ouvre via l’association Windows (`start`), pas comme une commande cmd.
+  final bool openAssociated;
 }

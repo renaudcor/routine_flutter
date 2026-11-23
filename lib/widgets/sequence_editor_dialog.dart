@@ -200,16 +200,19 @@ class _SequenceEditorDialogState extends State<SequenceEditorDialog> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        CheckboxListTile(
-                          value: _confirm,
-                          onChanged: (v) => setState(() => _confirm = v ?? false),
-                          contentPadding: EdgeInsets.zero,
-                          activeColor: AppColors.accent,
-                          title: Text(
-                            'Demander confirmation avant lancement',
-                            style: AppText.outfit(color: AppColors.ink, fontSize: 14),
+                        Material(
+                          color: Colors.transparent,
+                          child: CheckboxListTile(
+                            value: _confirm,
+                            onChanged: (v) => setState(() => _confirm = v ?? false),
+                            contentPadding: EdgeInsets.zero,
+                            activeColor: AppColors.accent,
+                            title: Text(
+                              'Demander confirmation avant lancement',
+                              style: AppText.outfit(color: AppColors.ink, fontSize: 14),
+                            ),
+                            controlAffinity: ListTileControlAffinity.leading,
                           ),
-                          controlAffinity: ListTileControlAffinity.leading,
                         ),
                       ],
                     ),

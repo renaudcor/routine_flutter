@@ -25,12 +25,18 @@ class ButtonGlyph extends StatelessWidget {
     if (preset != null) {
       return Icon(preset, size: size, color: swatch);
     }
-    return Container(
+    return SizedBox(
       width: size,
-      height: 6,
-      decoration: BoxDecoration(
-        color: swatch,
-        borderRadius: BorderRadius.circular(99),
+      height: size,
+      child: Center(
+        child: Container(
+          width: size,
+          height: 6,
+          decoration: BoxDecoration(
+            color: swatch,
+            borderRadius: BorderRadius.circular(99),
+          ),
+        ),
       ),
     );
   }

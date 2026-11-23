@@ -11,6 +11,7 @@ import '../services/process_launcher.dart';
 import '../services/sequence_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import '../widgets/arg_slots_dialog.dart';
 import '../widgets/button_tile.dart';
 import '../widgets/console_panel.dart';
 import '../widgets/double_outline.dart';
@@ -115,7 +116,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
 
     var extra = extraArgs;
-    if (button.askArgs && extra.isEmpty) {
+    if (extra.isEmpty && (button.argSlots.isNotEmpty || button.askArgs)) {
       final asked = await _askExtraArgs(button);
       if (asked == null || !mounted) return;
       extra = asked;
@@ -129,58 +130,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
   }
 
-  Future<String?> _askExtraArgs(LauncherButton button) async {
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
+  Future<void> _reveal(LauncherButton button) async {
+    try {
+      await widget.launcher.revealInExplorer(button);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<String?> _askExtraArgs(LauncherButton button) {
+    return showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.card,
-        title: Text(
-          'Arguments supplémentaires',
-          style: AppText.display(color: AppColors.ink),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(button.title, style: const TextStyle(color: AppColors.muted)),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              style: const TextStyle(color: AppColors.ink),
-              decoration: InputDecoration(
-                hintText: 'arguments…',
-                hintStyle: const TextStyle(color: AppColors.muted),
-                filled: true,
-                fillColor: AppColors.bg,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.line),
-                ),
-              ),
-              onSubmitted: (v) => Navigator.pop(ctx, v),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Annuler', style: TextStyle(color: AppColors.ink)),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.accent,
-              foregroundColor: AppColors.accentInk,
-            ),
-            onPressed: () => Navigator.pop(ctx, controller.text),
-            child: const Text('Lancer'),
-          ),
-        ],
-      ),
+      builder: (_) => ArgSlotsDialog(button: button),
     );
-    controller.dispose();
-    return result;
   }
 
   Future<void> _edit(LauncherButton? existing) async {
@@ -480,6 +443,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     sequences: _sequences,
                     error: _error,
                     onLaunch: _launch,
+                    onReveal: _reveal,
                     onEdit: (b) => _edit(b),
                     onRunSequence: _runSequence,
                     onEditSequence: (s) => _editSequence(s),
@@ -646,6 +610,7 @@ class _Board extends StatelessWidget {
     required this.sequences,
     required this.error,
     required this.onLaunch,
+    required this.onReveal,
     required this.onEdit,
     required this.onRunSequence,
     required this.onEditSequence,
@@ -661,6 +626,7 @@ class _Board extends StatelessWidget {
   final List<ActionSequence> sequences;
   final String? error;
   final void Function(LauncherButton) onLaunch;
+  final void Function(LauncherButton) onReveal;
   final void Function(LauncherButton) onEdit;
   final void Function(ActionSequence) onRunSequence;
   final void Function(ActionSequence) onEditSequence;
@@ -797,9 +763,6 @@ class _Board extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 4),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(10),
-                border: candidate.isNotEmpty
-                    ? Border.all(color: AppColors.accent)
-                    : null,
               ),
               child: Row(
                 children: [
@@ -845,6 +808,7 @@ class _Board extends StatelessWidget {
               sectionId: section.id,
               items: items,
               onLaunch: onLaunch,
+              onReveal: onReveal,
               onEdit: onEdit,
               onDropButton: onDropButton,
             ),
@@ -859,6 +823,7 @@ class _ButtonReorderGrid extends StatefulWidget {
     required this.sectionId,
     required this.items,
     required this.onLaunch,
+    required this.onReveal,
     required this.onEdit,
     required this.onDropButton,
   });
@@ -866,6 +831,7 @@ class _ButtonReorderGrid extends StatefulWidget {
   final String sectionId;
   final List<LauncherButton> items;
   final void Function(LauncherButton) onLaunch;
+  final void Function(LauncherButton) onReveal;
   final void Function(LauncherButton) onEdit;
   final void Function(String id, String sectionId, int index) onDropButton;
 
@@ -876,6 +842,9 @@ class _ButtonReorderGrid extends StatefulWidget {
 class _ButtonReorderGridState extends State<_ButtonReorderGrid> {
   String? _draggingId;
   int? _gap;
+  final _dragKeys = <String, GlobalKey>{};
+
+  GlobalKey _dragKey(String id) => _dragKeys.putIfAbsent(id, GlobalKey.new);
 
   void _dropAtGap(String id, int gap) {
     final from = widget.items.indexWhere((b) => b.id == id);
@@ -888,45 +857,120 @@ class _ButtonReorderGridState extends State<_ButtonReorderGrid> {
     });
   }
 
+  void _setGap(int gap) {
+    final from = widget.items.indexWhere((b) => b.id == _draggingId);
+    var next = gap;
+    if (from >= 0 && gap == from + 1) next = from;
+    if (next < 0) next = 0;
+    if (_gap == next) return;
+    setState(() => _gap = next);
+  }
+
+  void _clearDrag() {
+    if (!mounted) return;
+    setState(() {
+      _draggingId = null;
+      _gap = null;
+    });
+  }
+
+  void _setGapFromTile(BuildContext context, int index, Offset global) {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final local = box.globalToLocal(global);
+    _setGap(local.dx < box.size.width / 2 ? index : index + 1);
+  }
+
+  LauncherButton? get _draggingButton {
+    final id = _draggingId;
+    if (id == null) return null;
+    for (final button in widget.items) {
+      if (button.id == id) return button;
+    }
+    return null;
+  }
+
+  Widget _previewTarget(int gap) {
+    final button = _draggingButton;
+    return DragTarget<String>(
+      onWillAcceptWithDetails: (_) => true,
+      onAcceptWithDetails: (details) => _dropAtGap(details.data, gap),
+      builder: (context, candidate, _) {
+        if (button == null) return const SizedBox.expand();
+        return _DropPreview(button: button);
+      },
+    );
+  }
+
   Widget _handle(LauncherButton button) {
     return Draggable<String>(
+      key: _dragKey(button.id),
       data: button.id,
       dragAnchorStrategy: pointerDragAnchorStrategy,
-      onDragStarted: () => setState(() {
-        _draggingId = button.id;
-        _gap = null;
-      }),
-      onDraggableCanceled: (_, __) {
-        if (!mounted) return;
+      onDragStarted: () {
+        final from = widget.items.indexWhere((b) => b.id == button.id);
         setState(() {
-          _draggingId = null;
-          _gap = null;
+          _draggingId = button.id;
+          _gap = from < 0 ? 0 : from;
         });
       },
+      onDragEnd: (details) {
+        if (!details.wasAccepted) _clearDrag();
+      },
+      onDraggableCanceled: (_, _) => _clearDrag(),
       feedback: Material(
         color: Colors.transparent,
         child: Transform.translate(
           offset: const Offset(-12, -24),
           child: SizedBox(
             width: 220,
-            height: 140,
+            height: 156,
             child: Opacity(
-              opacity: 0.9,
-              child: ButtonTile(button: button, onLaunch: () {}, onEdit: () {}),
+              opacity: 0.92,
+              child: ButtonTile(
+                button: button,
+                onLaunch: () {},
+                onEdit: () {},
+                hoverEnabled: false,
+              ),
             ),
           ),
         ),
       ),
-      childWhenDragging: const SizedBox(width: 22, height: 48),
+      childWhenDragging: const TileDragHandle(),
       child: const Tooltip(
         message: 'Glisser pour réordonner',
         child: MouseRegion(
           cursor: SystemMouseCursors.grab,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(8, 16, 4, 16),
-            child: Icon(Icons.drag_indicator, size: 22, color: AppColors.muted),
-          ),
+          child: TileDragHandle(),
         ),
+      ),
+    );
+  }
+
+  Widget _visibleTile(int i) {
+    final button = widget.items[i];
+    final dragging = _draggingId != null;
+    return Expanded(
+      key: ValueKey('tile-${button.id}'),
+      child: Builder(
+        builder: (tileContext) {
+          return DragTarget<String>(
+            onWillAcceptWithDetails: (_) => true,
+            onMove: (details) => _setGapFromTile(tileContext, i, details.offset),
+            onAcceptWithDetails: (details) => _dropAtGap(details.data, _gap ?? i),
+            builder: (context, candidate, _) {
+              return ButtonTile(
+                button: button,
+                hoverEnabled: !dragging,
+                onLaunch: () => widget.onLaunch(button),
+                onReveal: () => widget.onReveal(button),
+                onEdit: () => widget.onEdit(button),
+                dragHandle: _handle(button),
+              );
+            },
+          );
+        },
       ),
     );
   }
@@ -935,11 +979,12 @@ class _ButtonReorderGridState extends State<_ButtonReorderGrid> {
   Widget build(BuildContext context) {
     final items = widget.items;
     final dragging = _draggingId != null;
+    final draggingButton = _draggingButton;
     return LayoutBuilder(
       builder: (context, constraints) {
         const runSpacing = 12.0;
         const minTile = 220.0;
-        final gapW = dragging ? 24.0 : 14.0;
+        const gapW = 14.0;
         final columns =
             ((constraints.maxWidth - gapW) / (minTile + gapW)).floor().clamp(1, 8);
         final rows = <List<int>>[];
@@ -949,47 +994,35 @@ class _ButtonReorderGridState extends State<_ButtonReorderGrid> {
           ]);
         }
         if (rows.isEmpty) return const SizedBox.shrink();
-        return Column(
+        return Stack(
           children: [
-            for (final row in rows)
-              Padding(
-                padding: const EdgeInsets.only(bottom: runSpacing),
-                child: SizedBox(
-                  height: 156,
-                  child: Row(
-                    children: [
-                      for (final i in row) ...[
-                        _InsertSlot(
-                          width: gapW,
-                          active: dragging && _gap == i,
-                          onHover: () {
-                            if (_gap == i) return;
-                            setState(() => _gap = i);
-                          },
-                          onDrop: (id) => _dropAtGap(id, i),
-                        ),
-                        Expanded(
-                          child: Opacity(
-                            opacity: items[i].id == _draggingId ? 0.35 : 1,
-                            child: ButtonTile(
-                              button: items[i],
-                              onLaunch: () => widget.onLaunch(items[i]),
-                              onEdit: () => widget.onEdit(items[i]),
-                              dragHandle: _handle(items[i]),
-                            ),
-                          ),
-                        ),
-                      ],
-                      _InsertSlot(
-                        width: gapW,
-                        active: dragging && _gap == row.last + 1,
-                        onHover: () {
-                          if (_gap == row.last + 1) return;
-                          setState(() => _gap = row.last + 1);
-                        },
-                        onDrop: (id) => _dropAtGap(id, row.last + 1),
+            Column(
+              children: [
+                for (final row in rows)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: runSpacing),
+                    child: SizedBox(
+                      height: 156,
+                      child: Row(
+                        children: [
+                          ..._rowChildren(row, items.length, dragging, gapW),
+                        ],
                       ),
-                    ],
+                    ),
+                  ),
+              ],
+            ),
+            if (draggingButton != null)
+              Offstage(
+                child: SizedBox(
+                  width: 220,
+                  height: 156,
+                  child: ButtonTile(
+                    button: draggingButton,
+                    hoverEnabled: false,
+                    onLaunch: () {},
+                    onEdit: () {},
+                    dragHandle: _handle(draggingButton),
                   ),
                 ),
               ),
@@ -998,53 +1031,83 @@ class _ButtonReorderGridState extends State<_ButtonReorderGrid> {
       },
     );
   }
+
+  List<Widget> _rowChildren(
+    List<int> row,
+    int itemCount,
+    bool dragging,
+    double gapW,
+  ) {
+    final children = <Widget>[];
+    var added = false;
+
+    void addGap() {
+      if (added) children.add(SizedBox(width: gapW));
+    }
+
+    for (final i in row) {
+      if (dragging && _gap == i) {
+        addGap();
+        children.add(
+          Expanded(
+            key: const ValueKey('drop-preview'),
+            child: _previewTarget(i),
+          ),
+        );
+        added = true;
+      }
+      if (widget.items[i].id == _draggingId) continue;
+      addGap();
+      children.add(_visibleTile(i));
+      added = true;
+    }
+    if (dragging && row.last == itemCount - 1 && _gap == itemCount) {
+      addGap();
+      children.add(
+        Expanded(
+          key: const ValueKey('drop-preview-end'),
+          child: _previewTarget(itemCount),
+        ),
+      );
+    }
+    return children;
+  }
 }
 
-class _InsertSlot extends StatelessWidget {
-  const _InsertSlot({
-    required this.width,
-    required this.active,
-    required this.onHover,
-    required this.onDrop,
-  });
+class _DropPreview extends StatelessWidget {
+  const _DropPreview({required this.button});
 
-  final double width;
-  final bool active;
-  final VoidCallback onHover;
-  final void Function(String id) onDrop;
+  final LauncherButton button;
 
   @override
   Widget build(BuildContext context) {
-    return DragTarget<String>(
-      onWillAcceptWithDetails: (details) => true,
-      onMove: (_) => onHover(),
-      onAcceptWithDetails: (details) => onDrop(details.data),
-      builder: (context, candidate, _) {
-        final lit = active || candidate.isNotEmpty;
-        return SizedBox(
-          width: width,
-          height: 156,
-          child: Center(
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 90),
-              width: lit ? 4 : 0,
-              height: lit ? 128 : 0,
-              decoration: BoxDecoration(
-                color: AppColors.accent,
-                borderRadius: BorderRadius.circular(99),
-                boxShadow: lit
-                    ? [
-                        BoxShadow(
-                          color: AppColors.accent.withValues(alpha: 0.5),
-                          blurRadius: 10,
-                        ),
-                      ]
-                    : null,
-              ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.accent.withValues(alpha: 0.22),
+            blurRadius: 8,
+          ),
+        ],
+      ),
+      child: IgnorePointer(
+        child: Opacity(
+          opacity: 0.42,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.accent.withValues(alpha: 0.75)),
+            ),
+            child: ButtonTile(
+              button: button,
+              onLaunch: () {},
+              onEdit: () {},
+              hoverEnabled: false,
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

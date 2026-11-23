@@ -5,6 +5,7 @@ import '../services/button_store.dart';
 import '../services/calendar_store.dart';
 import '../services/jira_client.dart';
 import '../services/jira_store.dart';
+import '../services/notes_navigator.dart';
 import '../services/process_launcher.dart';
 import '../services/sequence_store.dart';
 import '../theme/app_colors.dart';
@@ -12,6 +13,7 @@ import '../theme/app_text.dart';
 import 'calendar_screen.dart';
 import 'home_screen.dart';
 import 'jira_screen.dart';
+import 'notes_screen.dart';
 import 'options_screen.dart';
 
 class AppShell extends StatefulWidget {
@@ -40,6 +42,13 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _index = 0;
+  final _notesNav = NotesNavigator();
+
+  @override
+  void dispose() {
+    _notesNav.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,12 +93,19 @@ class _AppShellState extends State<AppShell> {
                       selected: _index == 2,
                       onTap: () => setState(() => _index = 2),
                     ),
+                    const SizedBox(height: 8),
+                    _SideTab(
+                      icon: Icons.sticky_note_2_outlined,
+                      label: 'Notes',
+                      selected: _index == 3,
+                      onTap: () => setState(() => _index = 3),
+                    ),
                     const Spacer(),
                     _SideTab(
                       icon: Icons.tune_rounded,
                       label: 'Options',
-                      selected: _index == 3,
-                      onTap: () => setState(() => _index = 3),
+                      selected: _index == 4,
+                      onTap: () => setState(() => _index = 4),
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -108,11 +124,17 @@ class _AppShellState extends State<AppShell> {
                   launcher: widget.launcher,
                   settings: widget.settings,
                 ),
-                CalendarScreen(store: widget.calendar),
+                CalendarScreen(
+                  store: widget.calendar,
+                  settings: widget.settings,
+                  notesNav: _notesNav,
+                  onOpenJournal: () => setState(() => _index = 3),
+                ),
                 JiraScreen(
                   store: widget.jira ?? JiraStore.create(),
                   client: widget.jiraClient ?? JiraClient(),
                 ),
+                NotesScreen(settings: widget.settings, notesNav: _notesNav),
                 OptionsScreen(settings: widget.settings),
               ],
             ),

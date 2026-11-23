@@ -44,6 +44,8 @@ class _EditorDialogState extends State<EditorDialog> {
   late Color _color;
   late bool _confirm;
   late bool _askArgs;
+  late final List<_SlotDraft> _slots;
+  late final List<_PresetDraft> _presets;
 
   static const _swatches = [
     Color(0xFFC4D35A),
@@ -74,6 +76,13 @@ class _EditorDialogState extends State<EditorDialog> {
     _color = AppColors.parseHex(b?.color ?? '#c4d35a');
     _confirm = b?.confirm ?? false;
     _askArgs = b?.askArgs ?? false;
+    _slots = [
+      for (final slot in b?.argSlots ?? const <ArgSlot>[]) _SlotDraft.fromSlot(slot),
+    ];
+    _presets = [
+      for (final preset in b?.stdinPresets ?? const <StdinPreset>[])
+        _PresetDraft.fromPreset(preset),
+    ];
   }
 
   @override
@@ -83,7 +92,25 @@ class _EditorDialogState extends State<EditorDialog> {
     _command.dispose();
     _args.dispose();
     _cwd.dispose();
+    for (final slot in _slots) {
+      slot.dispose();
+    }
+    for (final preset in _presets) {
+      preset.dispose();
+    }
     super.dispose();
+  }
+
+  List<ArgSlot> _collectSlots() {
+    return [
+      for (final slot in _slots) slot.toSlot(),
+    ];
+  }
+
+  List<StdinPreset> _collectPresets() {
+    return [
+      for (final preset in _presets) preset.toPreset(),
+    ];
   }
 
   InputDecoration _dec(String hint) => InputDecoration(
@@ -160,6 +187,7 @@ class _EditorDialogState extends State<EditorDialog> {
     final editing = widget.existing != null;
     final sectionIds = widget.sections.map((s) => s.id).toList();
     final sectionValue = sectionIds.contains(_sectionId) ? _sectionId : sectionIds.first;
+    final dialogWidth = (MediaQuery.sizeOf(context).width - 48).clamp(320.0, 960.0);
     return Dialog(
       backgroundColor: AppColors.card,
       shape: RoundedRectangleBorder(
@@ -167,7 +195,11 @@ class _EditorDialogState extends State<EditorDialog> {
         side: const BorderSide(color: AppColors.line),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 760),
+        constraints: BoxConstraints(
+          minWidth: dialogWidth,
+          maxWidth: dialogWidth,
+          maxHeight: 760,
+        ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
           child: Form(
@@ -286,6 +318,10 @@ class _EditorDialogState extends State<EditorDialog> {
                             ),
                           ),
                         ),
+                        const SizedBox(height: 16),
+                        _slotsEditor(),
+                        const SizedBox(height: 16),
+                        _presetsEditor(),
                         const SizedBox(height: 12),
                         _field(
                           'Dossier de travail',
@@ -401,27 +437,34 @@ class _EditorDialogState extends State<EditorDialog> {
                             ],
                           ),
                         ),
-                        CheckboxListTile(
-                          value: _confirm,
-                          onChanged: (v) => setState(() => _confirm = v ?? false),
-                          contentPadding: EdgeInsets.zero,
-                          activeColor: AppColors.accent,
-                          title: Text(
-                            'Demander confirmation avant lancement',
-                            style: AppText.outfit(color: AppColors.ink, fontSize: 14),
+                        Material(
+                          color: Colors.transparent,
+                          child: Column(
+                            children: [
+                              CheckboxListTile(
+                                value: _confirm,
+                                onChanged: (v) => setState(() => _confirm = v ?? false),
+                                contentPadding: EdgeInsets.zero,
+                                activeColor: AppColors.accent,
+                                title: Text(
+                                  'Demander confirmation avant lancement',
+                                  style: AppText.outfit(color: AppColors.ink, fontSize: 14),
+                                ),
+                                controlAffinity: ListTileControlAffinity.leading,
+                              ),
+                              CheckboxListTile(
+                                value: _askArgs,
+                                onChanged: (v) => setState(() => _askArgs = v ?? false),
+                                contentPadding: EdgeInsets.zero,
+                                activeColor: AppColors.accent,
+                                title: Text(
+                                  'Demander des arguments supplémentaires au lancement',
+                                  style: AppText.outfit(color: AppColors.ink, fontSize: 14),
+                                ),
+                                controlAffinity: ListTileControlAffinity.leading,
+                              ),
+                            ],
                           ),
-                          controlAffinity: ListTileControlAffinity.leading,
-                        ),
-                        CheckboxListTile(
-                          value: _askArgs,
-                          onChanged: (v) => setState(() => _askArgs = v ?? false),
-                          contentPadding: EdgeInsets.zero,
-                          activeColor: AppColors.accent,
-                          title: Text(
-                            'Demander des arguments supplémentaires au lancement',
-                            style: AppText.outfit(color: AppColors.ink, fontSize: 14),
-                          ),
-                          controlAffinity: ListTileControlAffinity.leading,
                         ),
                       ],
                     ),
@@ -467,6 +510,8 @@ class _EditorDialogState extends State<EditorDialog> {
                               color: AppColors.toHex(_color),
                               confirm: _confirm,
                               askArgs: _askArgs,
+                              argSlots: _collectSlots(),
+                              stdinPresets: _collectPresets(),
                               sectionId: _sectionId,
                               sortIndex: widget.existing?.sortIndex ?? 0,
                               iconPreset: _iconPreset,
@@ -499,6 +544,211 @@ class _EditorDialogState extends State<EditorDialog> {
     );
   }
 
+  Widget _slotsEditor() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Choix au lancement',
+                style: AppText.outfit(color: AppColors.muted, fontSize: 13),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () => setState(() => _slots.add(_SlotDraft.empty())),
+              icon: const Icon(Icons.add, size: 18, color: AppColors.accent),
+              label: const Text('Ajouter un choix', style: TextStyle(color: AppColors.accent)),
+            ),
+          ],
+        ),
+        Text(
+          'Un groupe = une question (pays, mode, champ libre…). Les valeurs restent éditables au lancement.',
+          style: AppText.outfit(color: AppColors.muted, fontSize: 12),
+        ),
+        const SizedBox(height: 8),
+        for (var i = 0; i < _slots.length; i++) _slotCard(i),
+      ],
+    );
+  }
+
+  Widget _slotCard(int index) {
+    final slot = _slots[index];
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 12),
+      decoration: BoxDecoration(
+        color: AppColors.bg.withValues(alpha: 0.65),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: slot.label,
+                  style: const TextStyle(color: AppColors.ink),
+                  decoration: _dec('Libellé (ex. Pays)'),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Monter',
+                onPressed: index == 0
+                    ? null
+                    : () => setState(() {
+                          final item = _slots.removeAt(index);
+                          _slots.insert(index - 1, item);
+                        }),
+                icon: const Icon(Icons.arrow_upward, size: 18, color: AppColors.muted),
+              ),
+              IconButton(
+                tooltip: 'Descendre',
+                onPressed: index >= _slots.length - 1
+                    ? null
+                    : () => setState(() {
+                          final item = _slots.removeAt(index);
+                          _slots.insert(index + 1, item);
+                        }),
+                icon: const Icon(Icons.arrow_downward, size: 18, color: AppColors.muted),
+              ),
+              IconButton(
+                tooltip: 'Supprimer',
+                onPressed: () => setState(() {
+                  _slots.removeAt(index).dispose();
+                }),
+                icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.danger),
+              ),
+            ],
+          ),
+          CheckboxListTile(
+            value: slot.allowCustom,
+            onChanged: (value) => setState(() => slot.allowCustom = value ?? false),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            activeColor: AppColors.accent,
+            title: Text(
+              'Inclure un champ libre',
+              style: AppText.outfit(color: AppColors.ink, fontSize: 13),
+            ),
+            controlAffinity: ListTileControlAffinity.leading,
+          ),
+          for (var c = 0; c < slot.choices.length; c++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Valeur par défaut',
+                    onPressed: () => setState(() => slot.defaultIndex = c),
+                    icon: Icon(
+                      slot.defaultIndex == c ? Icons.star : Icons.star_border,
+                      size: 18,
+                      color: slot.defaultIndex == c ? AppColors.accent : AppColors.muted,
+                    ),
+                  ),
+                  Expanded(
+                    child: TextField(
+                      controller: slot.choices[c].label,
+                      style: const TextStyle(color: AppColors.ink),
+                      decoration: _dec('Nom affiché'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: slot.choices[c].value,
+                      style: const TextStyle(color: AppColors.ink, fontFamily: 'Consolas'),
+                      decoration: _dec('Valeur (ex. -France)'),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Retirer',
+                    onPressed: () => setState(() {
+                      slot.choices.removeAt(c).dispose();
+                      if (slot.defaultIndex >= slot.choices.length) {
+                        slot.defaultIndex = slot.choices.isEmpty ? 0 : slot.choices.length - 1;
+                      }
+                    }),
+                    icon: const Icon(Icons.close, size: 16, color: AppColors.muted),
+                  ),
+                ],
+              ),
+            ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() => slot.choices.add(_ChoiceDraft())),
+              icon: const Icon(Icons.add, size: 16, color: AppColors.accent),
+              label: const Text('Option', style: TextStyle(color: AppColors.accent)),
+            ),
+          ),
+        ],
+        ),
+      ),
+    );
+  }
+
+  Widget _presetsEditor() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Réponses prédéfinies (saisie du script)',
+                style: AppText.outfit(color: AppColors.muted, fontSize: 13),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () => setState(() => _presets.add(_PresetDraft())),
+              icon: const Icon(Icons.add, size: 18, color: AppColors.accent),
+              label: const Text('Ajouter', style: TextStyle(color: AppColors.accent)),
+            ),
+          ],
+        ),
+        Text(
+          'Boutons proposés dans le journal quand le script attend une entrée. Inactif dans un terminal Windows natif.',
+          style: AppText.outfit(color: AppColors.muted, fontSize: 12),
+        ),
+        const SizedBox(height: 8),
+        for (var i = 0; i < _presets.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _presets[i].label,
+                    style: const TextStyle(color: AppColors.ink),
+                    decoration: _dec('Nom (ex. Oui)'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _presets[i].value,
+                    style: const TextStyle(color: AppColors.ink, fontFamily: 'Consolas'),
+                    decoration: _dec('Envoyé (ex. y)'),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => setState(() => _presets.removeAt(i).dispose()),
+                  icon: const Icon(Icons.close, size: 16, color: AppColors.muted),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _iconChip({
     required bool selected,
     required VoidCallback onTap,
@@ -523,4 +773,96 @@ class _EditorDialogState extends State<EditorDialog> {
       ),
     );
   }
+}
+
+class _ChoiceDraft {
+  _ChoiceDraft({String label = '', String value = ''})
+      : label = TextEditingController(text: label),
+        value = TextEditingController(text: value);
+
+  final TextEditingController label;
+  final TextEditingController value;
+
+  void dispose() {
+    label.dispose();
+    value.dispose();
+  }
+
+  ArgChoice toChoice() => ArgChoice(label: label.text, value: value.text);
+}
+
+class _SlotDraft {
+  _SlotDraft({
+    required this.id,
+    required this.label,
+    required this.allowCustom,
+    required this.defaultIndex,
+    required this.choices,
+  });
+
+  factory _SlotDraft.empty() {
+    return _SlotDraft(
+      id: const Uuid().v4(),
+      label: TextEditingController(),
+      allowCustom: false,
+      defaultIndex: 0,
+      choices: [_ChoiceDraft()],
+    );
+  }
+
+  factory _SlotDraft.fromSlot(ArgSlot slot) {
+    return _SlotDraft(
+      id: slot.id,
+      label: TextEditingController(text: slot.label),
+      allowCustom: slot.allowCustom,
+      defaultIndex: slot.defaultIndex,
+      choices: [
+        for (final choice in slot.choices)
+          _ChoiceDraft(label: choice.label, value: choice.value),
+      ],
+    );
+  }
+
+  final String id;
+  final TextEditingController label;
+  bool allowCustom;
+  int defaultIndex;
+  final List<_ChoiceDraft> choices;
+
+  void dispose() {
+    label.dispose();
+    for (final choice in choices) {
+      choice.dispose();
+    }
+  }
+
+  ArgSlot toSlot() {
+    return ArgSlot(
+      id: id,
+      label: label.text,
+      allowCustom: allowCustom,
+      defaultIndex: defaultIndex,
+      choices: [for (final choice in choices) choice.toChoice()],
+    );
+  }
+}
+
+class _PresetDraft {
+  _PresetDraft({String label = '', String value = ''})
+      : label = TextEditingController(text: label),
+        value = TextEditingController(text: value);
+
+  factory _PresetDraft.fromPreset(StdinPreset preset) {
+    return _PresetDraft(label: preset.label, value: preset.value);
+  }
+
+  final TextEditingController label;
+  final TextEditingController value;
+
+  void dispose() {
+    label.dispose();
+    value.dispose();
+  }
+
+  StdinPreset toPreset() => StdinPreset(label: label.text, value: value.text);
 }
