@@ -16,8 +16,11 @@ Les données restent en local, dans `%APPDATA%\Routine`.
 
 ## Installation
 
-1. Télécharger le zip Windows de la [dernière release](https://github.com/renaudcor/routine_flutter/releases/latest)
-2. Extraire le dossier et lancer `routine.exe`
+Sur la [page Releases](https://github.com/renaudcor/routine_flutter/releases/latest), télécharger **`Routine-1.3.0-windows.zip`** (le build Windows, avec `routine.exe`).  
+Ne pas prendre *Source code (zip)* : ce sont les sources du dépôt.
+
+1. Extraire le dossier `Routine`
+2. Lancer `routine.exe`
 
 Les notes par défaut sont dans `%APPDATA%\Routine\notes` (un autre dossier peut être choisi dans Options).
 
