@@ -61,7 +61,7 @@ class NotesStore {
     final fileName = NotesRules.journalFileName(day);
     final file = File(p.join(directory.path, fileName));
     if (!await file.exists()) {
-      await file.writeAsString(NotesRules.seedContent(NotesRules.journalTitle(day)));
+      await file.writeAsString(NotesRules.seedContent());
     }
     final stat = await file.stat();
     String content;
@@ -88,7 +88,7 @@ class NotesStore {
       if (day == null) continue;
       try {
         final content = await entity.readAsString();
-        if (NotesRules.journalHasBody(content)) {
+        if (NotesRules.journalHasBody(content, fileName: fileName)) {
           keys.add(dateKey(day));
         }
       } catch (_) {}
@@ -104,7 +104,7 @@ class NotesStore {
     }
     final fileName = NotesRules.uniqueFileName(NotesRules.fileNameFor(title), existing);
     final file = File(p.join(directory.path, fileName));
-    await file.writeAsString(NotesRules.seedContent(title));
+    await file.writeAsString(NotesRules.seedContent());
     final stat = await file.stat();
     return NoteEntry(
       fileName: fileName,
@@ -119,7 +119,12 @@ class NotesStore {
     if (!await file.exists()) {
       throw StateError('Le fichier de la note est introuvable.');
     }
-    return file.readAsString();
+    final content = await file.readAsString();
+    return NotesRules.bodyWithoutNoteTitle(
+      content,
+      fileName: note.fileName,
+      title: note.title,
+    );
   }
 
   Future<NoteEntry> write(NoteEntry note, String content) async {
@@ -151,7 +156,12 @@ class NotesStore {
       await from.rename(to.path);
     }
     var content = await to.readAsString();
-    content = NotesRules.replaceTitleHeading(content, title.trim());
+    content = NotesRules.bodyWithoutNoteTitle(
+      content,
+      fileName: fileName,
+      title: title.trim(),
+    );
+    content = NotesRules.withoutTitleHeading(content, note.title);
     await to.writeAsString(content);
     final stat = await to.stat();
     return NoteEntry(

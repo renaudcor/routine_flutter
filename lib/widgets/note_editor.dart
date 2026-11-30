@@ -109,6 +109,15 @@ class _NoteEditorState extends State<NoteEditor> {
     _focus.requestFocus();
   }
 
+  bool get _hasChecklist => _has(Attribute.unchecked) || _has(Attribute.checked);
+
+  void _toggleChecklist() {
+    _controller.formatSelection(
+      _hasChecklist ? Attribute.clone(Attribute.unchecked, null) : Attribute.unchecked,
+    );
+    _focus.requestFocus();
+  }
+
   String _currentSize() {
     final value = _controller.getSelectionStyle().attributes[Attribute.size.key]?.value;
     if (value == null || '$value' == '0') return '16';
@@ -299,6 +308,12 @@ class _NoteEditorState extends State<NoteEditor> {
                     tooltip: 'Liste numérotée',
                     active: _has(Attribute.ol),
                     onTap: () => _toggle(Attribute.ol),
+                  ),
+                  _Tool(
+                    icon: Icons.check_box_outlined,
+                    tooltip: 'Case à cocher',
+                    active: _hasChecklist,
+                    onTap: _toggleChecklist,
                   ),
                   _Tool(
                     icon: Icons.format_quote,

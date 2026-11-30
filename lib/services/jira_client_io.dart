@@ -71,7 +71,9 @@ class JiraClient {
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw StateError(jiraHttpErrorMessage(res.statusCode));
     }
-    return parseJiraIssueDetail(Map<String, dynamic>.from(jsonDecode(res.body) as Map));
+    return parseJiraIssueDetail(
+      Map<String, dynamic>.from(jsonDecode(res.body) as Map),
+    );
   }
 
   Future<JiraIssue> moveToColumn({
@@ -103,17 +105,61 @@ class JiraClient {
       ctx,
       method: 'POST',
       path: '/rest/api/3/issue/${issue.key}/transitions',
-      body: {'transition': {'id': transitionId}},
+      body: {
+        'transition': {'id': transitionId},
+      },
     );
     if (moveRes.statusCode < 200 || moveRes.statusCode >= 300) {
       throw StateError(jiraHttpErrorMessage(moveRes.statusCode));
     }
     final match = transitions.firstWhere((t) => t.id == transitionId);
-    return issue.copyWith(status: match.toStatusName, statusId: match.toStatusId);
+    return issue.copyWith(
+      status: match.toStatusName,
+      statusId: match.toStatusId,
+    );
   }
 
   Future<List<JiraIssue>> fetchAssignedOpen(JiraSettings settings) async {
     return _searchAssigned(_Ctx.from(settings));
+  }
+
+  Future<void> addWorklog({
+    required JiraSettings settings,
+    required String issueKey,
+    required String timeSpent,
+    String comment = '',
+    String remainingEstimate = '',
+    DateTime? started,
+  }) async {
+    final spent = normalizeJiraDuration(timeSpent);
+    if (!isJiraDuration(spent)) {
+      throw StateError('Durée invalide. Exemple : 15m, 1h, 1h 30m, 1j.');
+    }
+    final remaining = normalizeJiraDuration(remainingEstimate);
+    final ctx = _Ctx.from(settings);
+    final body = <String, dynamic>{
+      'timeSpent': spent,
+      'started': formatJiraStarted(started ?? DateTime.now()),
+      if (comment.trim().isNotEmpty) 'comment': plainTextToAdf(comment),
+    };
+    final res = await _send(
+      ctx,
+      method: 'POST',
+      path: '/rest/api/3/issue/$issueKey/worklog',
+      query: {
+        'adjustEstimate': remaining.isEmpty ? 'auto' : 'new',
+        if (remaining.isNotEmpty) 'newEstimate': remaining,
+      },
+      body: body,
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      if (res.statusCode == 400) {
+        throw StateError(
+          'Jira refuse cette saisie de temps. Vérifie la durée (ex. 1h 30m).',
+        );
+      }
+      throw StateError(jiraHttpErrorMessage(res.statusCode));
+    }
   }
 
   Future<List<JiraBoard>> _listBoards(_Ctx ctx) async {
@@ -165,7 +211,9 @@ class JiraClient {
 
   int? _pickBoardId(List<JiraBoard> boards, int? preferred) {
     if (boards.isEmpty) return null;
-    if (preferred != null && boards.any((b) => b.id == preferred)) return preferred;
+    if (preferred != null && boards.any((b) => b.id == preferred)) {
+      return preferred;
+    }
     return boards.first.id;
   }
 
@@ -196,7 +244,9 @@ class _Ctx {
     if (!settings.isComplete) {
       throw StateError('Renseigne l’URL, l’e-mail et le jeton API.');
     }
-    final token = base64Encode(utf8.encode('${settings.email.trim()}:${settings.token}'));
+    final token = base64Encode(
+      utf8.encode('${settings.email.trim()}:${settings.token}'),
+    );
     return _Ctx(
       base: normalizeJiraBaseUrl(settings.baseUrl),
       headers: {

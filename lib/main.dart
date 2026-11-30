@@ -9,6 +9,7 @@ import 'services/button_store.dart';
 import 'services/calendar_store.dart';
 import 'services/process_launcher.dart';
 import 'services/sequence_store.dart';
+import 'services/todo_store.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_text.dart';
 
@@ -20,6 +21,7 @@ void main() {
     store: ButtonStore.create(),
     sequences: SequenceStore.create(),
     calendar: CalendarStore.create(),
+    todos: TodoStore.create(),
     settings: settings,
     launcher: ProcessLauncher(),
   ));
@@ -31,6 +33,7 @@ class RoutineApp extends StatelessWidget {
     required this.store,
     required this.sequences,
     required this.calendar,
+    required this.todos,
     required this.settings,
     required this.launcher,
   });
@@ -38,6 +41,7 @@ class RoutineApp extends StatelessWidget {
   final ButtonStore store;
   final SequenceStore sequences;
   final CalendarStore calendar;
+  final TodoStore todos;
   final AppSettingsStore settings;
   final ProcessLauncher launcher;
 
@@ -88,6 +92,7 @@ class RoutineApp extends StatelessWidget {
               store: store,
               sequences: sequences,
               calendar: calendar,
+              todos: todos,
               settings: settings,
               launcher: launcher,
             ),

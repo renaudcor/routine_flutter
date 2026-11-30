@@ -60,10 +60,22 @@ void main() {
     expect(NotesRules.journalHasBody('# Journal\n\nBonjour'), isTrue);
   });
 
-  test('replaceTitleHeading met à jour le H1', () {
+  test('le titre de la note n’est pas recopié dans le corps', () {
+    expect(NotesRules.seedContent('Réunion'), isEmpty);
     expect(
-      NotesRules.replaceTitleHeading('# Ancien\n\ncorps', 'Nouveau'),
-      '# Nouveau\n\ncorps',
+      NotesRules.withoutTitleHeading('# Réunion\n\ncorps', 'Réunion'),
+      'corps',
+    );
+    expect(
+      NotesRules.bodyWithoutNoteTitle(
+        '# Journal · samedi 21 novembre 2026\n\nBonjour',
+        fileName: 'journal-2026-11-21.md',
+      ),
+      'Bonjour',
+    );
+    expect(
+      NotesRules.bodyWithoutNoteTitle('# Intro\n\ncorps', fileName: 'reunion.md'),
+      '# Intro\n\ncorps',
     );
   });
 }

@@ -80,13 +80,68 @@ class NotesRules {
     return 'Journal · $weekday ${date.day} $month ${date.year}';
   }
 
-  static bool journalHasBody(String content) {
-    var body = content.trim();
-    if (body.startsWith('# ')) {
-      final newline = body.indexOf('\n');
-      body = newline < 0 ? '' : body.substring(newline).trim();
+  static bool journalHasBody(String content, {String? fileName}) {
+    if (fileName != null && fileName.isNotEmpty) {
+      return bodyWithoutNoteTitle(content, fileName: fileName).trim().isNotEmpty;
     }
-    return body.isNotEmpty;
+    return _stripLeadingHeadingIf(
+      content,
+      (heading) => heading.toLowerCase().startsWith('journal'),
+    ).trim().isNotEmpty;
+  }
+
+  static String withoutTitleHeading(String content, String title) {
+    final wanted = title.trim();
+    if (wanted.isEmpty) return content;
+    return _stripLeadingHeadingIf(
+      content,
+      (heading) => heading.toLowerCase() == wanted.toLowerCase(),
+    );
+  }
+
+  static String bodyWithoutNoteTitle(
+    String content, {
+    required String fileName,
+    String? title,
+  }) {
+    var body = content;
+    final day = journalDateOf(fileName);
+    if (day != null) {
+      body = withoutTitleHeading(body, journalTitle(day));
+      body = _stripLeadingHeadingIf(
+        body,
+        (heading) => heading.toLowerCase().startsWith('journal'),
+      );
+    } else {
+      if (title != null && title.trim().isNotEmpty) {
+        body = withoutTitleHeading(body, title);
+      }
+      if (fileName.isNotEmpty) {
+        body = withoutTitleHeading(body, fileStem(fileName));
+      }
+    }
+    return body;
+  }
+
+  static String _stripLeadingHeadingIf(
+    String content,
+    bool Function(String heading) match,
+  ) {
+    final lines = content.split('\n');
+    var i = 0;
+    while (i < lines.length && lines[i].trim().isEmpty) {
+      i++;
+    }
+    if (i >= lines.length) return content;
+    final line = lines[i].trimLeft();
+    if (!line.startsWith('# ')) return content;
+    final heading = line.substring(2).trim();
+    if (heading.isEmpty || !match(heading)) return content;
+    lines.removeAt(i);
+    while (i < lines.length && lines[i].trim().isEmpty) {
+      lines.removeAt(i);
+    }
+    return lines.join('\n');
   }
 
   static String _ymd(DateTime date) {
@@ -124,20 +179,7 @@ class NotesRules {
     return candidate;
   }
 
-  static String seedContent(String title) => '# ${title.trim()}\n\n';
-
-  static String replaceTitleHeading(String content, String title) {
-    final trimmed = title.trim();
-    if (trimmed.isEmpty) return content;
-    final lines = content.split('\n');
-    final index = lines.indexWhere((line) => line.trimLeft().startsWith('# '));
-    if (index >= 0) {
-      lines[index] = '# $trimmed';
-      return lines.join('\n');
-    }
-    if (content.trim().isEmpty) return seedContent(trimmed);
-    return '# $trimmed\n\n$content';
-  }
+  static String seedContent([String title = '']) => '';
 
   static String titleFromContent(String content, {required String fallback}) {
     for (final raw in content.split('\n')) {

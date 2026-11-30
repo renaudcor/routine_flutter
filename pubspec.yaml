@@ -1,7 +1,7 @@
 name: routine
 description: Lanceur local de scripts, exécutables et commandes.
 publish_to: 'none'
-version: 1.3.0+1
+version: 1.4.0+1
 
 environment:
   sdk: ^3.13.2
@@ -21,6 +21,8 @@ dependencies:
   flutter_quill: ^11.6.0
   flutter_quill_delta_from_html: ^1.5.3
   markdown: ^7.3.1
+  html: ^0.15.7
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:

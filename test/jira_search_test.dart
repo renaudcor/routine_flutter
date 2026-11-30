@@ -3,8 +3,16 @@ import 'package:routine/models/jira_models.dart';
 import 'package:routine/services/jira_search.dart';
 
 void main() {
+  test('le lien du jeton API pointe vers Atlassian', () {
+    expect(jiraApiTokenUrl, contains('api-tokens'));
+    expect(jiraApiTokenUrl, startsWith('https://id.atlassian.com'));
+  });
+
   test('normalise l’URL Jira', () {
-    expect(normalizeJiraBaseUrl('espace.atlassian.net/'), 'https://espace.atlassian.net');
+    expect(
+      normalizeJiraBaseUrl('espace.atlassian.net/'),
+      'https://espace.atlassian.net',
+    );
   });
 
   test('parse une recherche Jira', () {
@@ -45,8 +53,18 @@ void main() {
 
   test('choisit une transition vers la colonne cible', () {
     const transitions = [
-      JiraTransition(id: '11', name: 'Start', toStatusId: '3', toStatusName: 'En cours'),
-      JiraTransition(id: '21', name: 'Done', toStatusId: '5', toStatusName: 'Terminé'),
+      JiraTransition(
+        id: '11',
+        name: 'Start',
+        toStatusId: '3',
+        toStatusName: 'En cours',
+      ),
+      JiraTransition(
+        id: '21',
+        name: 'Done',
+        toStatusId: '5',
+        toStatusName: 'Terminé',
+      ),
     ];
     expect(
       pickTransitionId(transitions: transitions, targetStatusIds: ['5']),
@@ -56,6 +74,33 @@ void main() {
       pickTransitionId(transitions: transitions, targetStatusIds: ['9']),
       isNull,
     );
+  });
+
+  test('valide une durée Jira', () {
+    expect(isJiraDuration('15m'), isTrue);
+    expect(isJiraDuration('1h 30m'), isTrue);
+    expect(isJiraDuration('1d'), isTrue);
+    expect(isJiraDuration('1j'), isTrue);
+    expect(normalizeJiraDuration('1j'), '1d');
+    expect(isJiraDuration('abc'), isFalse);
+    expect(isJiraDuration('1'), isFalse);
+  });
+
+  test('formate une date de worklog Jira', () {
+    final formatted = formatJiraStarted(DateTime(2026, 11, 26, 10, 5, 3, 40));
+    expect(formatted, startsWith('2026-11-26T10:05:03.040'));
+    expect(formatted, matches(RegExp(r'[+-]\d{4}$')));
+  });
+
+  test('conserve les colonnes repliées dans les réglages', () {
+    final settings = JiraSettings.fromJson({
+      'baseUrl': 'https://espace.atlassian.net',
+      'email': 'a@b.c',
+      'token': 'secret',
+      'collapsedColumns': ['Terminé', ''],
+    });
+    expect(settings.collapsedColumns, ['Terminé']);
+    expect(settings.toJson()['collapsedColumns'], ['Terminé']);
   });
 
   test('extrait le texte d’une description ADF', () {

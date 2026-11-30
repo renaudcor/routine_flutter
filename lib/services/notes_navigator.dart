@@ -14,6 +14,7 @@ class NotesNavigator extends ChangeNotifier {
   }
 
   void setFilledJournalDays(Set<String> keys) {
+    if (setEquals(filledJournalDays, keys)) return;
     filledJournalDays = keys;
     notifyListeners();
   }

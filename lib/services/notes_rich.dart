@@ -1,19 +1,27 @@
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_quill_delta_from_html/flutter_quill_delta_from_html.dart';
+import 'package:html/parser.dart' as html_parser;
 import 'package:markdown/markdown.dart' as md;
+
+const _blankLineToken = '&nbsp;';
+const _nbsp = '\u00A0';
 
 Document documentFromMarkdown(String markdown) {
   if (markdown.trim().isEmpty) {
     return Document();
   }
   try {
-    final html = md.markdownToHtml(
-      markdown,
-      extensionSet: md.ExtensionSet.gitHubFlavored,
-      encodeHtml: false,
+    final html = _normalizeTaskListHtml(
+      md.markdownToHtml(
+        _markdownParagraphs(_preserveExtraBlankLines(markdown)),
+        extensionSet: md.ExtensionSet.gitHubFlavored,
+        encodeHtml: false,
+      ),
     );
-    final delta = HtmlToDelta().convert(html);
-    final json = delta.toJson();
+    final delta = HtmlToDelta(
+      shouldInsertANewLine: (name) => name == 'p' || name == 'div' || name == 'br',
+    ).convert(html);
+    final json = _emptyNbspLines(delta.toJson());
     if (json.isEmpty) {
       return Document();
     }
@@ -23,6 +31,110 @@ Document documentFromMarkdown(String markdown) {
     fallback.insert(0, markdown);
     return fallback;
   }
+}
+
+/// Markdown treats a single newline as a space. Quill stores one line per `\n`,
+/// so adjacent plain lines become paragraphs (except inside fenced code).
+String _markdownParagraphs(String markdown) {
+  final lines = markdown.split('\n');
+  final out = StringBuffer();
+  var inFence = false;
+  for (var i = 0; i < lines.length; i++) {
+    final line = lines[i];
+    final fence = line.trimLeft().startsWith('```');
+    if (fence) inFence = !inFence;
+    out.writeln(line);
+    if (inFence || fence || line.trim().isEmpty || _isMarkdownBlockLine(line)) {
+      continue;
+    }
+    final next = i + 1 < lines.length ? lines[i + 1] : '';
+    if (next.trim().isNotEmpty && !_isMarkdownBlockLine(next) && !next.trimLeft().startsWith('```')) {
+      out.writeln();
+    }
+  }
+  return out.toString();
+}
+
+/// Markdown collapses 3+ newlines into a single paragraph break.
+/// Extra empty lines become `&nbsp;` paragraphs so they survive the round-trip.
+String _preserveExtraBlankLines(String markdown) {
+  final lines = markdown.split('\n');
+  final out = StringBuffer();
+  var inFence = false;
+  var blankRun = 0;
+
+  void flushBlanks() {
+    if (blankRun <= 0) return;
+    out.writeln();
+    for (var i = 1; i < blankRun; i++) {
+      out.writeln(_blankLineToken);
+      out.writeln();
+    }
+    blankRun = 0;
+  }
+
+  for (final line in lines) {
+    final fence = line.trimLeft().startsWith('```');
+    if (fence) inFence = !inFence;
+    if (!inFence && !fence && line.trim().isEmpty && !_isBlankLineToken(line)) {
+      blankRun++;
+      continue;
+    }
+    flushBlanks();
+    out.writeln(line);
+  }
+  flushBlanks();
+  return out.toString();
+}
+
+bool _isBlankLineToken(String line) {
+  final trimmed = line.trim();
+  return trimmed == _blankLineToken || trimmed == _nbsp;
+}
+
+List<dynamic> _emptyNbspLines(List<dynamic> ops) {
+  return [
+    for (final op in ops)
+      if (op is Map && op['insert'] is String)
+        {
+          ...Map<String, dynamic>.from(op),
+          'insert': _nbspOnlyToEmpty(op['insert'] as String),
+        }
+      else
+        op,
+  ];
+}
+
+String _nbspOnlyToEmpty(String insert) {
+  return insert.split('\n').map((part) {
+    final stripped = part.replaceAll(_nbsp, '').replaceAll('&nbsp;', '').trim();
+    if (stripped.isEmpty) return '';
+    return part;
+  }).join('\n');
+}
+
+bool _isMarkdownBlockLine(String line) {
+  final text = line.trimLeft();
+  if (text.startsWith('#')) return true;
+  if (text.startsWith('>')) return true;
+  if (text.startsWith('|')) return true;
+  if (text.startsWith('- ') || text.startsWith('* ') || text.startsWith('+ ')) {
+    return true;
+  }
+  if (RegExp(r'^\d+\. ').hasMatch(text)) return true;
+  return false;
+}
+
+String _normalizeTaskListHtml(String html) {
+  final document = html_parser.parse(html);
+  for (final li in document.querySelectorAll('li')) {
+    final input = li.querySelector('input[type="checkbox"]');
+    if (input == null) continue;
+    final checked = input.attributes.containsKey('checked');
+    li.attributes['data-checked'] = checked ? 'true' : 'false';
+    input.remove();
+  }
+  return document.body?.innerHtml ?? html;
 }
 
 String markdownFromDocument(Document document) {
@@ -90,7 +202,13 @@ String deltaJsonToMarkdown(List<dynamic> ops) {
       orderedIndex = 1;
       return;
     }
-    out.writeln(text);
+    if (text.isEmpty) {
+      out.writeln(_blankLineToken);
+      out.writeln();
+    } else {
+      out.writeln(text);
+      out.writeln();
+    }
     orderedIndex = 1;
   }
 

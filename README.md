@@ -9,14 +9,15 @@ Les données restent en local, dans `%APPDATA%\Routine`.
 - **Routines** — tuiles de lancement, sections, réordonnancement, séquences, confirmation
 - **Arguments au lancement** — choix prédéfinis éditables (pays, flags, champ libre) et réponses envoyées au script pendant qu’il tourne dans le journal
 - **Agenda** — semaine, matin / après-midi, tâches récurrentes
-- **Notes** — fichiers Markdown, éditeur avec gras / italique / taille
-- **Journal du jour** — une note datée en tête du carnet, jours passés au calendrier, carte Journal dans l’agenda
-- **Jira** — tableau et tickets (compte configuré dans Options)
+- **Notes** — fichiers Markdown, éditeur avec gras / italique / taille, titres hors du corps, retours à la ligne conservés
+- **Journal du jour** — une note datée en tête du carnet, jours écrits surlignés au calendrier et dans l’agenda
+- **ToDo** — liste de tâches, cases à cocher aussi dans les notes
+- **Jira** — tableau (colonnes repliables), tickets, saisie de temps
 - **Mise à jour** — Options vérifie la dernière release GitHub (`vX.Y.Z`)
 
 ## Installation
 
-Sur la [page Releases](https://github.com/renaudcor/routine_flutter/releases/latest), télécharger **`Routine-1.3.0-windows.zip`** (le build Windows, avec `routine.exe`).  
+Sur la [page Releases](https://github.com/renaudcor/routine_flutter/releases/latest), télécharger **`Routine-1.4.0-windows.zip`** (le build Windows, avec `routine.exe`).  
 Ne pas prendre *Source code (zip)* : ce sont les sources du dépôt.
 
 1. Extraire le dossier `Routine`
@@ -34,4 +35,4 @@ flutter test
 flutter run -d windows
 ```
 
-La version affichée dans Options vient de `pubspec.yaml` (`1.3.0`). Une nouvelle release GitHub doit être taguée `vX.Y.Z` avec un zip `Routine-X.Y.Z-windows.zip`.
+La version affichée dans Options vient de `pubspec.yaml` (`1.4.0`). Une nouvelle release GitHub doit être taguée `vX.Y.Z` avec un zip `Routine-X.Y.Z-windows.zip`.

@@ -45,7 +45,7 @@ class NotesStore {
     if (existing == null) {
       _notes[fileName] = _MemNote(
         fileName: fileName,
-        content: NotesRules.seedContent(NotesRules.journalTitle(day)),
+        content: NotesRules.seedContent(),
         modified: DateTime.now(),
       );
     }
@@ -56,7 +56,7 @@ class NotesStore {
     return {
       for (final note in _notes.values)
         if (NotesRules.isJournalFile(note.fileName) &&
-            NotesRules.journalHasBody(note.content))
+            NotesRules.journalHasBody(note.content, fileName: note.fileName))
           dateKey(NotesRules.journalDateOf(note.fileName)!),
     };
   }
@@ -68,11 +68,16 @@ class NotesStore {
     );
     final note = _MemNote(
       fileName: fileName,
-      content: NotesRules.seedContent(title),
+      content: NotesRules.seedContent(),
       modified: DateTime.now(),
     );
     _notes[fileName] = note;
-    return _toEntry(note);
+    return NoteEntry(
+      fileName: fileName,
+      path: '$folder/$fileName',
+      title: title.trim().isEmpty ? NotesRules.fileStem(fileName) : title.trim(),
+      modified: note.modified,
+    );
   }
 
   Future<String> read(NoteEntry note) async {
@@ -80,7 +85,11 @@ class NotesStore {
     if (found == null) {
       throw StateError('Le fichier de la note est introuvable.');
     }
-    return found.content;
+    return NotesRules.bodyWithoutNoteTitle(
+      found.content,
+      fileName: found.fileName,
+      title: note.title,
+    );
   }
 
   Future<NoteEntry> write(NoteEntry note, String content) async {
@@ -103,7 +112,12 @@ class NotesStore {
       _notes.keys,
     );
     found.fileName = fileName;
-    found.content = NotesRules.replaceTitleHeading(found.content, title.trim());
+    found.content = NotesRules.bodyWithoutNoteTitle(
+      found.content,
+      fileName: fileName,
+      title: title.trim(),
+    );
+    found.content = NotesRules.withoutTitleHeading(found.content, note.title);
     found.modified = DateTime.now();
     _notes[fileName] = found;
     return _toEntry(found);

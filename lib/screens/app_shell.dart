@@ -8,6 +8,7 @@ import '../services/jira_store.dart';
 import '../services/notes_navigator.dart';
 import '../services/process_launcher.dart';
 import '../services/sequence_store.dart';
+import '../services/todo_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import 'calendar_screen.dart';
@@ -15,6 +16,7 @@ import 'home_screen.dart';
 import 'jira_screen.dart';
 import 'notes_screen.dart';
 import 'options_screen.dart';
+import 'todo_screen.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({
@@ -23,6 +25,7 @@ class AppShell extends StatefulWidget {
     required this.sequences,
     required this.launcher,
     required this.calendar,
+    required this.todos,
     required this.settings,
     this.jira,
     this.jiraClient,
@@ -32,6 +35,7 @@ class AppShell extends StatefulWidget {
   final SequenceStore sequences;
   final ProcessLauncher launcher;
   final CalendarStore calendar;
+  final TodoStore todos;
   final AppSettingsStore settings;
   final JiraStore? jira;
   final JiraClient? jiraClient;
@@ -100,12 +104,19 @@ class _AppShellState extends State<AppShell> {
                       selected: _index == 3,
                       onTap: () => setState(() => _index = 3),
                     ),
+                    const SizedBox(height: 8),
+                    _SideTab(
+                      icon: Icons.check_box_outlined,
+                      label: 'ToDo',
+                      selected: _index == 4,
+                      onTap: () => setState(() => _index = 4),
+                    ),
                     const Spacer(),
                     _SideTab(
                       icon: Icons.tune_rounded,
                       label: 'Options',
-                      selected: _index == 4,
-                      onTap: () => setState(() => _index = 4),
+                      selected: _index == 5,
+                      onTap: () => setState(() => _index = 5),
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -135,6 +146,7 @@ class _AppShellState extends State<AppShell> {
                   client: widget.jiraClient ?? JiraClient(),
                 ),
                 NotesScreen(settings: widget.settings, notesNav: _notesNav),
+                TodoScreen(store: widget.todos),
                 OptionsScreen(settings: widget.settings),
               ],
             ),

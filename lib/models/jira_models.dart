@@ -4,15 +4,19 @@ class JiraSettings {
     this.email = '',
     this.token = '',
     this.boardId,
+    this.collapsedColumns = const [],
   });
 
   final String baseUrl;
   final String email;
   final String token;
   final int? boardId;
+  final List<String> collapsedColumns;
 
   bool get isComplete =>
-      baseUrl.trim().isNotEmpty && email.trim().isNotEmpty && token.trim().isNotEmpty;
+      baseUrl.trim().isNotEmpty &&
+      email.trim().isNotEmpty &&
+      token.trim().isNotEmpty;
 
   JiraSettings copyWith({
     String? baseUrl,
@@ -20,29 +24,39 @@ class JiraSettings {
     String? token,
     int? boardId,
     bool clearBoardId = false,
+    List<String>? collapsedColumns,
   }) {
     return JiraSettings(
       baseUrl: baseUrl ?? this.baseUrl,
       email: email ?? this.email,
       token: token ?? this.token,
       boardId: clearBoardId ? null : (boardId ?? this.boardId),
+      collapsedColumns: collapsedColumns ?? this.collapsedColumns,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'baseUrl': baseUrl,
-        'email': email,
-        'token': token,
-        if (boardId != null) 'boardId': boardId,
-      };
+    'baseUrl': baseUrl,
+    'email': email,
+    'token': token,
+    if (boardId != null) 'boardId': boardId,
+    'collapsedColumns': collapsedColumns,
+  };
 
   factory JiraSettings.fromJson(Map<String, dynamic> json) {
     final rawBoard = json['boardId'];
+    final collapsed = json['collapsedColumns'];
     return JiraSettings(
       baseUrl: json['baseUrl'] as String? ?? '',
       email: json['email'] as String? ?? '',
       token: json['token'] as String? ?? '',
-      boardId: rawBoard is int ? rawBoard : (rawBoard is num ? rawBoard.toInt() : null),
+      boardId: rawBoard is int
+          ? rawBoard
+          : (rawBoard is num ? rawBoard.toInt() : null),
+      collapsedColumns: [
+        for (final item in (collapsed is List ? collapsed : const []))
+          if (item is String && item.isNotEmpty) item,
+      ],
     );
   }
 }
@@ -72,6 +86,7 @@ class JiraIssue {
     required this.statusId,
     this.type = '',
     this.priority = '',
+    this.timeSpent = '',
   });
 
   final String key;
@@ -80,11 +95,9 @@ class JiraIssue {
   final String statusId;
   final String type;
   final String priority;
+  final String timeSpent;
 
-  JiraIssue copyWith({
-    String? status,
-    String? statusId,
-  }) {
+  JiraIssue copyWith({String? status, String? statusId, String? timeSpent}) {
     return JiraIssue(
       key: key,
       summary: summary,
@@ -92,6 +105,7 @@ class JiraIssue {
       statusId: statusId ?? this.statusId,
       type: type,
       priority: priority,
+      timeSpent: timeSpent ?? this.timeSpent,
     );
   }
 }

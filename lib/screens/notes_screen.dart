@@ -10,6 +10,7 @@ import '../services/notes_rules.dart';
 import '../services/notes_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import '../widgets/journal_date_picker.dart';
 import '../widgets/note_editor.dart';
 
 class NotesScreen extends StatefulWidget {
@@ -41,9 +42,9 @@ class _NotesScreenState extends State<NotesScreen> {
   NotesStore get _store => NotesStore.fromSettings(widget.settings.current);
   DateTime get _today => dateOnly(DateTime.now());
   List<NoteEntry> get _regularNotes => [
-        for (final note in _notes)
-          if (!NotesRules.isJournalFile(note.fileName)) note,
-      ];
+    for (final note in _notes)
+      if (!NotesRules.isJournalFile(note.fileName)) note,
+  ];
 
   @override
   void initState() {
@@ -71,7 +72,8 @@ class _NotesScreenState extends State<NotesScreen> {
     if (widget.notesNav.requestId == _navRequest) return;
     _navRequest = widget.notesNav.requestId;
     final next = dateOnly(widget.notesNav.journalDate);
-    if (next != _journalDay || NotesRules.journalFileName(next) != _selected?.fileName) {
+    if (next != _journalDay ||
+        NotesRules.journalFileName(next) != _selected?.fileName) {
       _openJournal(next);
     }
   }
@@ -101,7 +103,8 @@ class _NotesScreenState extends State<NotesScreen> {
           selected = journal;
         } else {
           for (final note in notes) {
-            if (note.fileName == keep && !NotesRules.isJournalFile(note.fileName)) {
+            if (note.fileName == keep &&
+                !NotesRules.isJournalFile(note.fileName)) {
               selected = note;
               break;
             }
@@ -177,15 +180,19 @@ class _NotesScreenState extends State<NotesScreen> {
   }
 
   Future<void> _pickJournalDate() async {
-    final picked = await showDatePicker(
+    await _flush();
+    try {
+      final keys = await _store.journalDateKeys();
+      if (!mounted) return;
+      widget.notesNav.setFilledJournalDays(keys);
+    } catch (_) {}
+    if (!mounted) return;
+    final picked = await showJournalDatePicker(
       context: context,
       initialDate: _journalDay,
       firstDate: DateTime(_today.year - 20),
       lastDate: _today,
-      locale: const Locale('fr'),
-      helpText: 'Journal du jour',
-      cancelText: 'Annuler',
-      confirmText: 'Ouvrir',
+      filledDays: widget.notesNav.filledJournalDays,
     );
     if (picked == null) return;
     await _openJournal(picked);
@@ -209,7 +216,11 @@ class _NotesScreenState extends State<NotesScreen> {
   }
 
   Future<void> _create() async {
-    final title = await _askText(title: 'Nouvelle note', label: 'Titre', confirm: 'Créer');
+    final title = await _askText(
+      title: 'Nouvelle note',
+      label: 'Titre',
+      confirm: 'Créer',
+    );
     if (title == null || title.trim().isEmpty) return;
     await _flush();
     try {
@@ -252,13 +263,19 @@ class _NotesScreenState extends State<NotesScreen> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppColors.card,
-        title: Text('Supprimer la note ?', style: AppText.outfit(color: AppColors.ink)),
+        title: Text(
+          'Supprimer la note ?',
+          style: AppText.outfit(color: AppColors.ink),
+        ),
         content: Text(
           'Le fichier ${note.fileName} sera retiré du disque.',
           style: AppText.outfit(color: AppColors.muted),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annuler'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
             style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
@@ -341,7 +358,11 @@ class _NotesScreenState extends State<NotesScreen> {
               tooltip: 'Choisir une date',
               visualDensity: VisualDensity.compact,
               onPressed: _pickJournalDate,
-              icon: const Icon(Icons.calendar_today_outlined, size: 18, color: AppColors.ink),
+              icon: const Icon(
+                Icons.calendar_today_outlined,
+                size: 18,
+                color: AppColors.ink,
+              ),
             ),
             IconButton(
               tooltip: 'Jour suivant',
@@ -349,7 +370,9 @@ class _NotesScreenState extends State<NotesScreen> {
               onPressed: isToday ? null : () => _shiftJournal(1),
               icon: Icon(
                 Icons.chevron_right,
-                color: isToday ? AppColors.muted.withValues(alpha: 0.4) : AppColors.ink,
+                color: isToday
+                    ? AppColors.muted.withValues(alpha: 0.4)
+                    : AppColors.ink,
               ),
             ),
           ],
@@ -417,7 +440,10 @@ class _NotesScreenState extends State<NotesScreen> {
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(_error!, style: AppText.outfit(color: AppColors.danger)),
+                  child: Text(
+                    _error!,
+                    style: AppText.outfit(color: AppColors.danger),
+                  ),
                 ),
               Expanded(
                 child: Row(
@@ -432,58 +458,67 @@ class _NotesScreenState extends State<NotesScreen> {
                           border: Border.all(color: AppColors.line),
                         ),
                         child: ListView.separated(
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                                itemCount: 1 + _regularNotes.length,
-                                separatorBuilder: (_, _) => const Divider(
-                                  height: 1,
-                                  color: AppColors.line,
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          itemCount: 1 + _regularNotes.length,
+                          separatorBuilder: (_, _) =>
+                              const Divider(height: 1, color: AppColors.line),
+                          itemBuilder: (context, index) {
+                            if (index == 0) return _journalTile();
+                            final note = _regularNotes[index - 1];
+                            final selected =
+                                note.fileName == _selected?.fileName;
+                            return Material(
+                              color: Colors.transparent,
+                              child: ListTile(
+                                selected: selected,
+                                selectedTileColor: AppColors.accent.withValues(
+                                  alpha: 0.14,
                                 ),
-                                itemBuilder: (context, index) {
-                                  if (index == 0) return _journalTile();
-                                  final note = _regularNotes[index - 1];
-                                  final selected = note.fileName == _selected?.fileName;
-                                  return Material(
-                                    color: Colors.transparent,
-                                    child: ListTile(
-                                    selected: selected,
-                                    selectedTileColor: AppColors.accent.withValues(alpha: 0.14),
-                                    title: Text(
-                                      note.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppText.outfit(
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.ink,
+                                title: Text(
+                                  note.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppText.outfit(
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.ink,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  note.fileName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppText.mono(
+                                    fontSize: 11,
+                                    color: AppColors.muted,
+                                  ),
+                                ),
+                                onTap: () => _select(note),
+                                trailing: PopupMenuButton<String>(
+                                  color: AppColors.card,
+                                  onSelected: (value) {
+                                    if (value == 'rename') _rename(note);
+                                    if (value == 'delete') _delete(note);
+                                  },
+                                  itemBuilder: (_) => const [
+                                    PopupMenuItem(
+                                      value: 'rename',
+                                      child: Text('Renommer'),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'delete',
+                                      child: Text(
+                                        'Supprimer',
+                                        style: TextStyle(
+                                          color: AppColors.danger,
+                                        ),
                                       ),
                                     ),
-                                    subtitle: Text(
-                                      note.fileName,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppText.mono(fontSize: 11, color: AppColors.muted),
-                                    ),
-                                    onTap: () => _select(note),
-                                    trailing: PopupMenuButton<String>(
-                                      color: AppColors.card,
-                                      onSelected: (value) {
-                                        if (value == 'rename') _rename(note);
-                                        if (value == 'delete') _delete(note);
-                                      },
-                                      itemBuilder: (_) => const [
-                                        PopupMenuItem(value: 'rename', child: Text('Renommer')),
-                                        PopupMenuItem(
-                                          value: 'delete',
-                                          child: Text(
-                                            'Supprimer',
-                                            style: TextStyle(color: AppColors.danger),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    ),
-                                  );
-                                },
+                                  ],
+                                ),
                               ),
+                            );
+                          },
+                        ),
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -503,66 +538,85 @@ class _NotesScreenState extends State<NotesScreen> {
                               )
                             : SizedBox.expand(
                                 child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            NotesRules.isJournalFile(_selected!.fileName)
-                                                ? NotesRules.journalTitle(_journalDay)
-                                                : _selected!.title,
-                                            style: AppText.display(
-                                              fontSize: 22,
-                                              color: AppColors.ink,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        16,
+                                        12,
+                                        16,
+                                        0,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              NotesRules.isJournalFile(
+                                                    _selected!.fileName,
+                                                  )
+                                                  ? NotesRules.journalTitle(
+                                                      _journalDay,
+                                                    )
+                                                  : _selected!.title,
+                                              style: AppText.display(
+                                                fontSize: 22,
+                                                color: AppColors.ink,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        Text(
-                                          _saving
-                                              ? 'Enregistrement…'
-                                              : _dirty
-                                                  ? 'Modification'
-                                                  : 'Enregistré',
-                                          style: AppText.outfit(
-                                            fontSize: 12,
-                                            color: AppColors.muted,
+                                          Text(
+                                            _saving
+                                                ? 'Enregistrement…'
+                                                : _dirty
+                                                ? 'Modification'
+                                                : 'Enregistré',
+                                            style: AppText.outfit(
+                                              fontSize: 12,
+                                              color: AppColors.muted,
+                                            ),
                                           ),
+                                        ],
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: ClipRRect(
+                                        borderRadius:
+                                            const BorderRadius.vertical(
+                                              bottom: Radius.circular(22),
+                                            ),
+                                        child: NoteEditor(
+                                          key: ValueKey(_selected!.fileName),
+                                          content: _draft,
+                                          onChanged: (value) {
+                                            setState(() {
+                                              _draft = value;
+                                              _dirty = true;
+                                            });
+                                            _queueSave();
+                                          },
+                                          onSave: _flush,
                                         ),
-                                      ],
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: ClipRRect(
-                                      borderRadius: const BorderRadius.vertical(
-                                        bottom: Radius.circular(22),
-                                      ),
-                                      child: NoteEditor(
-                                        key: ValueKey(_selected!.fileName),
-                                        content: _draft,
-                                        onChanged: (value) {
-                                          setState(() {
-                                            _draft = value;
-                                            _dirty = true;
-                                          });
-                                          _queueSave();
-                                        },
-                                        onSave: _flush,
                                       ),
                                     ),
-                                  ),
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                                    child: Text(
-                                      _selected!.path,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppText.mono(fontSize: 11, color: AppColors.muted),
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        16,
+                                        0,
+                                        16,
+                                        10,
+                                      ),
+                                      child: Text(
+                                        _selected!.path,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppText.mono(
+                                          fontSize: 11,
+                                          color: AppColors.muted,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
                                 ),
                               ),
                       ),
@@ -616,7 +670,10 @@ class _NoteTitleDialogState extends State<_NoteTitleDialog> {
       backgroundColor: AppColors.card,
       title: Text(
         widget.title,
-        style: AppText.outfit(color: AppColors.ink, fontWeight: FontWeight.w600),
+        style: AppText.outfit(
+          color: AppColors.ink,
+          fontWeight: FontWeight.w600,
+        ),
       ),
       content: TextField(
         controller: _controller,
@@ -635,7 +692,10 @@ class _NoteTitleDialogState extends State<_NoteTitleDialog> {
         onSubmitted: (v) => Navigator.pop(context, v),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Annuler'),
+        ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _controller.text),
           style: FilledButton.styleFrom(

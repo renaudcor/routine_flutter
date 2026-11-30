@@ -23,6 +23,55 @@ void main() {
     expect(markdownFromDocument(doc), contains('font-size:24px'));
   });
 
+  test('les cases markdown redeviennent des cases', () {
+    final doc = documentFromMarkdown('- [ ] à faire\n- [x] fait');
+    final markdown = markdownFromDocument(doc);
+    expect(markdown, contains('- [ ] à faire'));
+    expect(markdown, contains('- [x] fait'));
+  });
+
+  test('deltaJsonToMarkdown reconstitue les cases à cocher', () {
+    final markdown = deltaJsonToMarkdown([
+      {'insert': 'à faire'},
+      {'insert': '\n', 'attributes': {'list': 'unchecked'}},
+      {'insert': 'fait'},
+      {'insert': '\n', 'attributes': {'list': 'checked'}},
+    ]);
+    expect(markdown, contains('- [ ] à faire'));
+    expect(markdown, contains('- [x] fait'));
+  });
+
+  test('plusieurs lignes vides restent plusieurs lignes vides', () {
+    final markdown = deltaJsonToMarkdown([
+      {'insert': 'haut\n\n\nbas\n'},
+    ]);
+    expect(markdown, contains('&nbsp;'));
+    final plain = documentFromMarkdown(markdown).toPlainText();
+    expect(RegExp(r'haut\n\n+bas').firstMatch(plain)!.group(0)!.split('\n').length - 1, 3);
+    final again = markdownFromDocument(documentFromMarkdown(markdown));
+    expect(
+      RegExp(r'haut\n\n+bas').firstMatch(documentFromMarkdown(again).toPlainText())!.group(0)!.split('\n').length - 1,
+      3,
+    );
+  });
+
+  test('un retour à la ligne reste un retour à la ligne', () {
+    final markdown = deltaJsonToMarkdown([
+      {'insert': 'bonjour\nmonde\n'},
+    ]);
+    expect(markdown, 'bonjour\n\nmonde\n');
+    List<String> linesOf(String markdown) {
+      return documentFromMarkdown(markdown)
+          .toPlainText()
+          .split('\n')
+          .where((line) => line.isNotEmpty)
+          .toList();
+    }
+
+    expect(linesOf(markdown), ['bonjour', 'monde']);
+    expect(linesOf('bonjour\nmonde'), ['bonjour', 'monde']);
+  });
+
   test('deltaJsonToMarkdown reconstitue gras et liste', () {
     final markdown = deltaJsonToMarkdown([
       {'insert': 'un', 'attributes': {'bold': true}},

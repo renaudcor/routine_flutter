@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/jira_models.dart';
 import '../services/jira_client.dart';
@@ -11,11 +12,7 @@ import '../widgets/jira_issue_card.dart';
 import '../widgets/jira_issue_detail.dart';
 
 class JiraScreen extends StatefulWidget {
-  const JiraScreen({
-    super.key,
-    required this.store,
-    required this.client,
-  });
+  const JiraScreen({super.key, required this.store, required this.client});
 
   final JiraStore store;
   final JiraClient client;
@@ -38,6 +35,7 @@ class _JiraScreenState extends State<JiraScreen> {
   String? _error;
   var _loading = false;
   var _loadedOnce = false;
+  var _connected = false;
 
   @override
   void initState() {
@@ -60,8 +58,11 @@ class _JiraScreenState extends State<JiraScreen> {
     return JiraSettings(
       baseUrl: _url.text,
       email: _email.text,
-      token: useSavedToken && _token.text.trim().isEmpty ? _saved.token : _token.text,
+      token: useSavedToken && _token.text.trim().isEmpty
+          ? _saved.token
+          : _token.text,
       boardId: _saved.boardId,
+      collapsedColumns: _saved.collapsedColumns,
     );
   }
 
@@ -94,7 +95,10 @@ class _JiraScreenState extends State<JiraScreen> {
   }
 
   Future<void> _selectBoard(int? boardId) async {
-    final next = _saved.copyWith(boardId: boardId, clearBoardId: boardId == null);
+    final next = _saved.copyWith(
+      boardId: boardId,
+      clearBoardId: boardId == null,
+    );
     await widget.store.write(next);
     if (!mounted) return;
     setState(() => _saved = next);
@@ -107,10 +111,13 @@ class _JiraScreenState extends State<JiraScreen> {
       _error = null;
     });
     try {
-      final snapshot = await widget.client.fetchBoard(_settings(useSavedToken: useSavedToken));
+      final snapshot = await widget.client.fetchBoard(
+        _settings(useSavedToken: useSavedToken),
+      );
       if (!mounted) return;
       var saved = _saved;
-      if (snapshot.selectedBoardId != null && snapshot.selectedBoardId != saved.boardId) {
+      if (snapshot.selectedBoardId != null &&
+          snapshot.selectedBoardId != saved.boardId) {
         saved = saved.copyWith(boardId: snapshot.selectedBoardId);
         await widget.store.write(saved);
       }
@@ -119,14 +126,25 @@ class _JiraScreenState extends State<JiraScreen> {
         _saved = saved;
         _snapshot = snapshot;
         _loading = false;
+        _connected = true;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _loading = false;
         _error = _clean(e);
+        if (_isAuthError(e)) _connected = false;
       });
     }
+  }
+
+  Future<void> _toggleColumn(String name) async {
+    final collapsed = {..._saved.collapsedColumns};
+    if (!collapsed.add(name)) collapsed.remove(name);
+    final next = _saved.copyWith(collapsedColumns: collapsed.toList()..sort());
+    await widget.store.write(next);
+    if (!mounted) return;
+    setState(() => _saved = next);
   }
 
   Future<void> _openIssue(JiraIssue issue) async {
@@ -163,11 +181,22 @@ class _JiraScreenState extends State<JiraScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_clean(e))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_clean(e))));
     }
   }
 
-  String _clean(Object e) => '$e'.replaceFirst('Bad state: ', '').replaceFirst('StateError: ', '');
+  String _clean(Object e) =>
+      '$e'.replaceFirst('Bad state: ', '').replaceFirst('StateError: ', '');
+
+  bool _isAuthError(Object e) {
+    final text = _clean(e).toLowerCase();
+    return text.contains('identifiant') ||
+        text.contains('jeton') ||
+        text.contains('401') ||
+        text.contains('403') ||
+        text.contains('url jira');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -196,91 +225,117 @@ class _JiraScreenState extends State<JiraScreen> {
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 24, 24, 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+              child: !_loadedOnce
+                  ? const Center(
+                      child: CircularProgressIndicator(color: AppColors.accent),
+                    )
+                  : !_connected
+                  ? _SetupPane(
+                      url: _url,
+                      email: _email,
+                      token: _token,
+                      hasSavedToken: _saved.token.isNotEmpty,
+                      error: _error,
+                      loading: _loading,
+                      onSubmit: _saveAndFetch,
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
                           children: [
-                            Text(
-                              'JIRA',
-                              style: AppText.outfit(
-                                fontSize: 11,
-                                letterSpacing: 1.8,
-                                color: AppColors.muted,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'JIRA',
+                                    style: AppText.outfit(
+                                      fontSize: 11,
+                                      letterSpacing: 1.8,
+                                      color: AppColors.muted,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Board assigné',
+                                    style: AppText.display(
+                                      fontSize: 32,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.ink,
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            Text(
-                              'Board assigné',
-                              style: AppText.display(
-                                fontSize: 32,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.ink,
-                                height: 1.1,
+                            FilledButton(
+                              onPressed: _loading
+                                  ? null
+                                  : () => _refresh(useSavedToken: true),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.accent,
+                                foregroundColor: AppColors.accentInk,
+                                shape: const StadiumBorder(),
                               ),
+                              child: const Text('Actualiser'),
                             ),
                           ],
                         ),
-                      ),
-                      FilledButton(
-                        onPressed: _loading ? null : () => _refresh(useSavedToken: true),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.accent,
-                          foregroundColor: AppColors.accentInk,
-                          shape: const StadiumBorder(),
+                        const SizedBox(height: 12),
+                        _SettingsSection(
+                          url: _url,
+                          email: _email,
+                          token: _token,
+                          hasSavedToken: _saved.token.isNotEmpty,
+                          boards: _snapshot.boards,
+                          boardId: _snapshot.selectedBoardId ?? _saved.boardId,
+                          onBoardChanged: _selectBoard,
+                          onSubmit: _saveAndFetch,
                         ),
-                        child: const Text('Actualiser'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  _ConnectionCard(
-                    url: _url,
-                    email: _email,
-                    token: _token,
-                    hasSavedToken: _saved.token.isNotEmpty,
-                    boards: _snapshot.boards,
-                    boardId: _snapshot.selectedBoardId ?? _saved.boardId,
-                    onBoardChanged: _selectBoard,
-                    onSubmit: _saveAndFetch,
-                  ),
-                  const SizedBox(height: 16),
-                  if (_error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
-                    ),
-                  Expanded(
-                    child: !_loadedOnce || _loading
-                        ? const Center(child: CircularProgressIndicator(color: AppColors.accent))
-                        : _snapshot.issues.isEmpty
-                            ? Center(
-                                child: Text(
-                                  _saved.isComplete
-                                      ? 'Aucun ticket ouvert assigné sur ce board.'
-                                      : 'Enregistre tes identifiants pour charger le board.',
-                                  style: const TextStyle(color: AppColors.muted),
+                        const SizedBox(height: 12),
+                        if (_error != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              _error!,
+                              style: const TextStyle(color: AppColors.danger),
+                            ),
+                          ),
+                        Expanded(
+                          child: _loading
+                              ? const Center(
+                                  child: CircularProgressIndicator(
+                                    color: AppColors.accent,
+                                  ),
+                                )
+                              : _snapshot.issues.isEmpty
+                              ? const Center(
+                                  child: Text(
+                                    'Aucun ticket ouvert assigné sur ce board.',
+                                    style: TextStyle(color: AppColors.muted),
+                                  ),
+                                )
+                              : ListView(
+                                  scrollDirection: Axis.horizontal,
+                                  children: [
+                                    for (final name in columnOrder)
+                                      _BoardColumn(
+                                        title: name,
+                                        issues: grouped[name] ?? const [],
+                                        column: _snapshot.columns
+                                            .where((c) => c.name == name)
+                                            .firstOrNull,
+                                        collapsed: _saved.collapsedColumns
+                                            .contains(name),
+                                        onToggle: () => _toggleColumn(name),
+                                        onOpen: _openIssue,
+                                        onDrop: _dropOnColumn,
+                                      ),
+                                  ],
                                 ),
-                              )
-                            : ListView(
-                                scrollDirection: Axis.horizontal,
-                                children: [
-                                  for (final name in columnOrder)
-                                    _BoardColumn(
-                                      title: name,
-                                      issues: grouped[name] ?? const [],
-                                      column: _snapshot.columns.where((c) => c.name == name).firstOrNull,
-                                      onOpen: _openIssue,
-                                      onDrop: _dropOnColumn,
-                                    ),
-                                ],
-                              ),
-                  ),
-                ],
-              ),
+                        ),
+                      ],
+                    ),
             ),
           ),
         ],
@@ -294,6 +349,8 @@ class _BoardColumn extends StatelessWidget {
     required this.title,
     required this.issues,
     required this.column,
+    required this.collapsed,
+    required this.onToggle,
     required this.onOpen,
     required this.onDrop,
   });
@@ -301,6 +358,8 @@ class _BoardColumn extends StatelessWidget {
   final String title;
   final List<JiraIssue> issues;
   final JiraColumn? column;
+  final bool collapsed;
+  final VoidCallback onToggle;
   final ValueChanged<JiraIssue> onOpen;
   final void Function(String key, JiraColumn column) onDrop;
 
@@ -313,10 +372,14 @@ class _BoardColumn extends StatelessWidget {
         if (target != null) onDrop(details.data, target);
       },
       builder: (context, candidate, _) {
-        return Container(
-          width: 268,
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          width: collapsed ? 56 : 268,
           margin: const EdgeInsets.only(right: 12),
-          padding: const EdgeInsets.all(12),
+          padding: collapsed
+              ? const EdgeInsets.fromLTRB(8, 12, 8, 12)
+              : const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: AppColors.card.withValues(alpha: 0.88),
             borderRadius: BorderRadius.circular(22),
@@ -325,55 +388,223 @@ class _BoardColumn extends StatelessWidget {
               width: candidate.isNotEmpty ? 2 : 1,
             ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                '$title (${issues.length})',
-                style: AppText.outfit(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.ink,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: issues.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 8),
-                  itemBuilder: (context, i) {
-                    final issue = issues[i];
-                    return Draggable<String>(
-                      data: issue.key,
-                      feedback: Material(
-                        color: Colors.transparent,
-                        child: Opacity(
-                          opacity: 0.92,
-                          child: JiraIssueCard(issue: issue, onTap: () {}),
+          child: collapsed
+              ? InkWell(
+                  onTap: onToggle,
+                  borderRadius: BorderRadius.circular(14),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.chevron_right,
+                        color: AppColors.muted,
+                        size: 20,
+                      ),
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: RotatedBox(
+                          quarterTurns: 3,
+                          child: Text(
+                            '$title (${issues.length})',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.outfit(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.ink,
+                            ),
+                          ),
                         ),
                       ),
-                      childWhenDragging: Opacity(
-                        opacity: 0.35,
-                        child: JiraIssueCard(issue: issue, onTap: () {}),
+                    ],
+                  ),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '$title (${issues.length})',
+                            style: AppText.outfit(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Réduire la colonne',
+                          onPressed: onToggle,
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(
+                            Icons.chevron_left,
+                            color: AppColors.muted,
+                            size: 20,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Expanded(
+                      child: ListView.separated(
+                        itemCount: issues.length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(height: 8),
+                        itemBuilder: (context, i) {
+                          final issue = issues[i];
+                          return Draggable<String>(
+                            data: issue.key,
+                            feedback: Material(
+                              color: Colors.transparent,
+                              child: Opacity(
+                                opacity: 0.92,
+                                child: JiraIssueCard(
+                                  issue: issue,
+                                  onTap: () {},
+                                ),
+                              ),
+                            ),
+                            childWhenDragging: Opacity(
+                              opacity: 0.35,
+                              child: JiraIssueCard(issue: issue, onTap: () {}),
+                            ),
+                            child: JiraIssueCard(
+                              issue: issue,
+                              onTap: () => onOpen(issue),
+                            ),
+                          );
+                        },
                       ),
-                      child: JiraIssueCard(
-                        issue: issue,
-                        onTap: () => onOpen(issue),
-                      ),
-                    );
-                  },
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
         );
       },
     );
   }
 }
 
-class _ConnectionCard extends StatelessWidget {
-  const _ConnectionCard({
+class _SetupPane extends StatelessWidget {
+  const _SetupPane({
+    required this.url,
+    required this.email,
+    required this.token,
+    required this.hasSavedToken,
+    required this.error,
+    required this.loading,
+    required this.onSubmit,
+  });
+
+  final TextEditingController url;
+  final TextEditingController email;
+  final TextEditingController token;
+  final bool hasSavedToken;
+  final String? error;
+  final bool loading;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(28, 28, 28, 24),
+            decoration: BoxDecoration(
+              color: AppColors.card.withValues(alpha: 0.92),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AppColors.line),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Connexion Jira',
+                  textAlign: TextAlign.center,
+                  style: AppText.display(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.ink,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Indique l’URL de ton espace Atlassian, l’e-mail du compte, et un jeton API. Routine n’utilise pas le mot de passe.',
+                  textAlign: TextAlign.center,
+                  style: AppText.outfit(
+                    fontSize: 13,
+                    height: 1.45,
+                    color: AppColors.muted,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Center(
+                  child: InkWell(
+                    onTap: openJiraApiTokenPage,
+                    child: Text(
+                      'Créer un jeton API Atlassian',
+                      style:
+                          AppText.outfit(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.accent,
+                          ).copyWith(
+                            decoration: TextDecoration.underline,
+                            decorationColor: AppColors.accent,
+                          ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 22),
+                _ConnectionFields(
+                  url: url,
+                  email: email,
+                  token: token,
+                  hasSavedToken: hasSavedToken,
+                  onSubmit: onSubmit,
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    error!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppColors.danger),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                FilledButton(
+                  onPressed: loading ? null : onSubmit,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.accent,
+                    foregroundColor: AppColors.accentInk,
+                    minimumSize: const Size.fromHeight(46),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: loading
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.accentInk,
+                          ),
+                        )
+                      : const Text('Connecter'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsSection extends StatelessWidget {
+  const _SettingsSection({
     required this.url,
     required this.email,
     required this.token,
@@ -395,109 +626,174 @@ class _ConnectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.card.withValues(alpha: 0.88),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Glisse une carte vers une colonne pour changer son statut Jira.',
-            style: AppText.outfit(fontSize: 12, color: AppColors.muted),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            crossAxisAlignment: WrapCrossAlignment.center,
+    return Material(
+      color: Colors.transparent,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.card.withValues(alpha: 0.88),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.line),
+        ),
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            iconColor: AppColors.muted,
+            collapsedIconColor: AppColors.muted,
+            title: Text(
+              'Paramètres',
+              style: AppText.outfit(
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink,
+              ),
+            ),
+            subtitle: Text(
+              'Connexion et board',
+              style: AppText.outfit(fontSize: 12, color: AppColors.muted),
+            ),
             children: [
-              SizedBox(
-                width: 280,
-                child: DoubleOutlineFocus(
-                  child: TextField(
-                    controller: url,
-                    style: const TextStyle(color: AppColors.ink),
-                    decoration: _field('URL', 'https://tonespace.atlassian.net'),
+              _ConnectionFields(
+                url: url,
+                email: email,
+                token: token,
+                hasSavedToken: hasSavedToken,
+                onSubmit: onSubmit,
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: InkWell(
+                  onTap: openJiraApiTokenPage,
+                  child: Text(
+                    'Créer un jeton API Atlassian',
+                    style: AppText.outfit(fontSize: 12, color: AppColors.accent)
+                        .copyWith(
+                          decoration: TextDecoration.underline,
+                          decorationColor: AppColors.accent,
+                        ),
                   ),
                 ),
               ),
-              SizedBox(
-                width: 220,
-                child: DoubleOutlineFocus(
-                  child: TextField(
-                    controller: email,
-                    style: const TextStyle(color: AppColors.ink),
-                    decoration: _field('E-mail Atlassian', 'toi@societe.com'),
-                  ),
-                ),
-              ),
-              SizedBox(
-                width: 220,
-                child: DoubleOutlineFocus(
-                  child: TextField(
-                    controller: token,
-                    obscureText: true,
-                    style: const TextStyle(color: AppColors.ink),
-                    decoration: _field(
-                      'Jeton API',
-                      hasSavedToken ? 'Laisser vide pour garder le jeton' : 'Jeton API',
-                    ),
-                    onSubmitted: (_) => onSubmit(),
-                  ),
-                ),
-              ),
-              if (boards.isNotEmpty)
-                SizedBox(
-                  width: 260,
-                  child: InputDecorator(
-                    decoration: _field('Board', ''),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<int>(
-                        value: boards.any((b) => b.id == boardId) ? boardId : boards.first.id,
-                        isExpanded: true,
-                        dropdownColor: AppColors.card,
-                        style: const TextStyle(color: AppColors.ink),
-                        items: [
-                          for (final board in boards)
-                            DropdownMenuItem(value: board.id, child: Text(board.name)),
-                        ],
-                        onChanged: onBoardChanged,
-                      ),
+              if (boards.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                InputDecorator(
+                  decoration: jiraFieldDecoration('Board', ''),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int>(
+                      value: boards.any((b) => b.id == boardId)
+                          ? boardId
+                          : boards.first.id,
+                      isExpanded: true,
+                      dropdownColor: AppColors.card,
+                      style: const TextStyle(color: AppColors.ink),
+                      items: [
+                        for (final board in boards)
+                          DropdownMenuItem(
+                            value: board.id,
+                            child: Text(board.name),
+                          ),
+                      ],
+                      onChanged: onBoardChanged,
                     ),
                   ),
                 ),
-              FilledButton(
-                onPressed: onSubmit,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.accent,
-                  foregroundColor: AppColors.accentInk,
-                  shape: const StadiumBorder(),
+              ],
+              const SizedBox(height: 14),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton(
+                  onPressed: onSubmit,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.accent,
+                    foregroundColor: AppColors.accentInk,
+                    shape: const StadiumBorder(),
+                  ),
+                  child: const Text('Enregistrer'),
                 ),
-                child: const Text('Enregistrer'),
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
+}
 
-  InputDecoration _field(String label, String hint) {
-    return InputDecoration(
-      labelText: label,
-      hintText: hint,
-      labelStyle: const TextStyle(color: AppColors.muted),
-      hintStyle: const TextStyle(color: AppColors.muted),
-      filled: true,
-      fillColor: AppColors.bg,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.line),
-      ),
+class _ConnectionFields extends StatelessWidget {
+  const _ConnectionFields({
+    required this.url,
+    required this.email,
+    required this.token,
+    required this.hasSavedToken,
+    required this.onSubmit,
+  });
+
+  final TextEditingController url;
+  final TextEditingController email;
+  final TextEditingController token;
+  final bool hasSavedToken;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        DoubleOutlineFocus(
+          child: TextField(
+            controller: url,
+            style: const TextStyle(color: AppColors.ink),
+            decoration: jiraFieldDecoration(
+              'URL',
+              'https://tonespace.atlassian.net',
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        DoubleOutlineFocus(
+          child: TextField(
+            controller: email,
+            style: const TextStyle(color: AppColors.ink),
+            decoration: jiraFieldDecoration(
+              'E-mail Atlassian',
+              'toi@societe.com',
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        DoubleOutlineFocus(
+          child: TextField(
+            controller: token,
+            obscureText: true,
+            style: const TextStyle(color: AppColors.ink),
+            decoration: jiraFieldDecoration(
+              'Jeton API',
+              hasSavedToken ? 'Laisser vide pour garder le jeton' : 'Jeton API',
+            ),
+            onSubmitted: (_) => onSubmit(),
+          ),
+        ),
+      ],
     );
   }
+}
+
+InputDecoration jiraFieldDecoration(String label, String hint) {
+  return InputDecoration(
+    labelText: label,
+    hintText: hint,
+    labelStyle: const TextStyle(color: AppColors.muted),
+    hintStyle: const TextStyle(color: AppColors.muted),
+    filled: true,
+    fillColor: AppColors.bg,
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: AppColors.line),
+    ),
+  );
+}
+
+Future<void> openJiraApiTokenPage() async {
+  final uri = Uri.parse(jiraApiTokenUrl);
+  await launchUrl(uri, mode: LaunchMode.externalApplication);
 }

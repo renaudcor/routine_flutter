@@ -29,6 +29,9 @@ const jiraDetailFields = [
   'updated',
 ];
 
+const jiraApiTokenUrl =
+    'https://id.atlassian.com/manage-profile/security/api-tokens';
+
 String normalizeJiraBaseUrl(String raw) {
   var url = raw.trim();
   if (url.isEmpty) {
@@ -58,6 +61,7 @@ JiraIssue parseJiraIssue(Map<String, dynamic> json) {
   final status = _map(fields['status']);
   final type = _map(fields['issuetype']);
   final priority = _map(fields['priority']);
+  final tracking = _map(fields['timetracking']);
   return JiraIssue(
     key: json['key'] as String? ?? '',
     summary: fields['summary'] as String? ?? '',
@@ -65,6 +69,7 @@ JiraIssue parseJiraIssue(Map<String, dynamic> json) {
     statusId: '${status['id'] ?? ''}',
     type: type['name'] as String? ?? '',
     priority: priority['name'] as String? ?? '',
+    timeSpent: tracking['timeSpent'] as String? ?? '',
   );
 }
 
@@ -228,9 +233,52 @@ String adfToText(Object? node) {
     'bulletList' || 'orderedList' || 'codeBlock' => '$content\n',
     'mention' => '@${_map(node['attrs'])['text'] ?? text}',
     'emoji' => '${_map(node['attrs'])['text'] ?? ''}',
-    'inlineCard' || 'blockCard' => _map(node['attrs'])['url'] as String? ?? content,
+    'inlineCard' ||
+    'blockCard' => _map(node['attrs'])['url'] as String? ?? content,
     _ => content.isEmpty ? text : content,
   };
+}
+
+final _jiraDuration = RegExp(
+  r'^\s*(\d+(?:[.,]\d+)?\s*[wdhm]\s*)+\s*$',
+  caseSensitive: false,
+);
+
+String normalizeJiraDuration(String raw) {
+  return raw.trim().replaceAllMapped(
+    RegExp(r'(\d+(?:[.,]\d+)?)\s*[jJ]\b'),
+    (match) => '${match[1]}d',
+  );
+}
+
+bool isJiraDuration(String raw) => _jiraDuration.hasMatch(normalizeJiraDuration(raw));
+
+Map<String, dynamic> plainTextToAdf(String text) {
+  return {
+    'type': 'doc',
+    'version': 1,
+    'content': [
+      {
+        'type': 'paragraph',
+        'content': [
+          if (text.trim().isNotEmpty) {'type': 'text', 'text': text.trim()},
+        ],
+      },
+    ],
+  };
+}
+
+String formatJiraStarted(DateTime date) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  String three(int n) => n.toString().padLeft(3, '0');
+  final offset = date.timeZoneOffset;
+  final sign = offset.isNegative ? '-' : '+';
+  final hours = two(offset.inHours.abs());
+  final minutes = two(offset.inMinutes.abs() % 60);
+  return '${date.year.toString().padLeft(4, '0')}-'
+      '${two(date.month)}-${two(date.day)}T'
+      '${two(date.hour)}:${two(date.minute)}:${two(date.second)}.'
+      '${three(date.millisecond)}$sign$hours$minutes';
 }
 
 String formatJiraDate(String raw) {

@@ -10,6 +10,7 @@ import '../services/notes_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import '../widgets/calendar_task_card.dart';
+import '../widgets/journal_date_picker.dart';
 import '../widgets/task_editor_dialog.dart';
 
 class CalendarScreen extends StatefulWidget {
@@ -76,7 +77,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Future<void> _load() async {
     try {
       final book = await widget.store.read();
-      final keys = await NotesStore.fromSettings(widget.settings.current).journalDateKeys();
+      final keys = await NotesStore.fromSettings(widget.settings.current)
+          .journalDateKeys();
       widget.notesNav.setFilledJournalDays(keys);
       setState(() {
         _book = book;
@@ -108,17 +110,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }) async {
     final result = await showDialog<Object>(
       context: context,
-      builder: (_) => TaskEditorDialog(date: date, slot: slot, existing: existing),
+      builder: (_) =>
+          TaskEditorDialog(date: date, slot: slot, existing: existing),
     );
     if (!mounted || result == null) return;
     try {
       if (result == 'delete' && existing != null) {
         _book.tasks.removeWhere((t) => t.id == existing.id);
       } else if (result is CalendarTask) {
-        final clean = CalendarRules.sanitize(
-          result,
-          existingId: existing?.id,
-        );
+        final clean = CalendarRules.sanitize(result, existingId: existing?.id);
         final index = _book.tasks.indexWhere((t) => t.id == clean.id);
         if (index >= 0) {
           _book.tasks[index] = clean;
@@ -204,7 +204,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final days = CalendarOccurrences.visibleDays(_weekMonday, _book.visibleWeekdays);
+    final days = CalendarOccurrences.visibleDays(
+      _weekMonday,
+      _book.visibleWeekdays,
+    );
     final sunday = _weekMonday.add(const Duration(days: 6));
     final rangeLabel = _weekMonday.month == sunday.month
         ? '${_weekMonday.day} – ${sunday.day} ${_months[sunday.month - 1]} ${sunday.year}'
@@ -263,13 +266,20 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       IconButton(
                         tooltip: 'Semaine précédente',
                         onPressed: () => setState(
-                          () => _weekMonday = _weekMonday.subtract(const Duration(days: 7)),
+                          () => _weekMonday = _weekMonday.subtract(
+                            const Duration(days: 7),
+                          ),
                         ),
-                        icon: const Icon(Icons.chevron_left, color: AppColors.ink),
+                        icon: const Icon(
+                          Icons.chevron_left,
+                          color: AppColors.ink,
+                        ),
                       ),
                       TextButton(
                         onPressed: () => setState(
-                          () => _weekMonday = CalendarOccurrences.mondayOf(DateTime.now()),
+                          () => _weekMonday = CalendarOccurrences.mondayOf(
+                            DateTime.now(),
+                          ),
                         ),
                         child: Text(
                           'Aujourd’hui',
@@ -282,9 +292,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       IconButton(
                         tooltip: 'Semaine suivante',
                         onPressed: () => setState(
-                          () => _weekMonday = _weekMonday.add(const Duration(days: 7)),
+                          () => _weekMonday = _weekMonday.add(
+                            const Duration(days: 7),
+                          ),
                         ),
-                        icon: const Icon(Icons.chevron_right, color: AppColors.ink),
+                        icon: const Icon(
+                          Icons.chevron_right,
+                          color: AppColors.ink,
+                        ),
                       ),
                     ],
                   ),
@@ -314,7 +329,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   if (_error != null)
                     Expanded(
                       child: Center(
-                        child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
+                        child: Text(
+                          _error!,
+                          style: const TextStyle(color: AppColors.danger),
+                        ),
                       ),
                     )
                   else
@@ -345,25 +363,35 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                       child: _DayColumn(
                                         date: days[i],
                                         isToday: days[i] == today,
-                                        dayLabel: _dayShort[days[i].weekday - 1],
+                                        dayLabel:
+                                            _dayShort[days[i].weekday - 1],
                                         tasks: _book.tasks,
-                                        hasJournal: widget.notesNav.filledJournalDays
+                                        hasJournal: widget
+                                            .notesNav
+                                            .filledJournalDays
                                             .contains(dateKey(days[i])),
-                                        onOpenJournal: () => _openJournal(days[i]),
-                                        onAdd: (slot) => _editTask(date: days[i], slot: slot),
-                                        onToggle: (task) => _toggle(task, days[i]),
+                                        onOpenJournal: () =>
+                                            _openJournal(days[i]),
+                                        onAdd: (slot) => _editTask(
+                                          date: days[i],
+                                          slot: slot,
+                                        ),
+                                        onToggle: (task) =>
+                                            _toggle(task, days[i]),
                                         onEdit: (task) => _editTask(
                                           date: days[i],
                                           slot: task.slot,
                                           existing: task,
                                         ),
-                                        onMove: (id, slot) => _moveTask(id, days[i], slot),
-                                        onSecondary: (pos, slot, task) => _onSecondary(
-                                          globalPosition: pos,
-                                          date: days[i],
-                                          slot: slot,
-                                          task: task,
-                                        ),
+                                        onMove: (id, slot) =>
+                                            _moveTask(id, days[i], slot),
+                                        onSecondary: (pos, slot, task) =>
+                                            _onSecondary(
+                                              globalPosition: pos,
+                                              date: days[i],
+                                              slot: slot,
+                                              task: task,
+                                            ),
                                       ),
                                     ),
                                   ],
@@ -406,81 +434,85 @@ class _DayColumn extends StatelessWidget {
   final void Function(CalendarTask task) onToggle;
   final void Function(CalendarTask task) onEdit;
   final void Function(String id, DaySlot slot) onMove;
-  final void Function(Offset globalPosition, DaySlot slot, CalendarTask? task) onSecondary;
+  final void Function(Offset globalPosition, DaySlot slot, CalendarTask? task)
+  onSecondary;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-          child: Column(
-            children: [
-              Text(
-                dayLabel,
-                style: AppText.outfit(
-                  fontSize: 11,
-                  letterSpacing: 1.2,
-                  color: isToday ? AppColors.accent : AppColors.muted,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Container(
-                width: 34,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isToday ? AppColors.accent : Colors.transparent,
-                ),
-                child: Text(
-                  '${date.day}',
+    return ColoredBox(
+      color: hasJournal
+          ? AppColors.accent.withValues(alpha: 0.06)
+          : Colors.transparent,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+            child: Column(
+              children: [
+                Text(
+                  dayLabel,
                   style: AppText.outfit(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: isToday ? AppColors.accentInk : AppColors.ink,
+                    fontSize: 11,
+                    letterSpacing: 1.2,
+                    color: isToday || hasJournal
+                        ? AppColors.accent
+                        : AppColors.muted,
                   ),
                 ),
+                const SizedBox(height: 4),
+                JournalDayBadge(
+                  day: date.day,
+                  filled: hasJournal,
+                  selected: isToday,
+                  isToday: isToday,
+                  size: 36,
+                  onTap: onOpenJournal,
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: AppColors.line),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+            child: _JournalDayCard(filled: hasJournal, onTap: onOpenJournal),
+          ),
+          Expanded(
+            child: _SlotPane(
+              label: 'Matin',
+              slot: DaySlot.morning,
+              date: date,
+              tasks: CalendarOccurrences.forSlot(
+                tasks: tasks,
+                date: date,
+                slot: DaySlot.morning,
               ),
-            ],
+              onAdd: () => onAdd(DaySlot.morning),
+              onToggle: onToggle,
+              onEdit: onEdit,
+              onMove: onMove,
+              onSecondary: onSecondary,
+            ),
           ),
-        ),
-        const Divider(height: 1, color: AppColors.line),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-          child: _JournalDayCard(
-            filled: hasJournal,
-            onTap: onOpenJournal,
+          const Divider(height: 1, color: AppColors.line),
+          Expanded(
+            child: _SlotPane(
+              label: 'Après-midi',
+              slot: DaySlot.afternoon,
+              date: date,
+              tasks: CalendarOccurrences.forSlot(
+                tasks: tasks,
+                date: date,
+                slot: DaySlot.afternoon,
+              ),
+              onAdd: () => onAdd(DaySlot.afternoon),
+              onToggle: onToggle,
+              onEdit: onEdit,
+              onMove: onMove,
+              onSecondary: onSecondary,
+            ),
           ),
-        ),
-        Expanded(
-          child: _SlotPane(
-            label: 'Matin',
-            slot: DaySlot.morning,
-            date: date,
-            tasks: CalendarOccurrences.forSlot(tasks: tasks, date: date, slot: DaySlot.morning),
-            onAdd: () => onAdd(DaySlot.morning),
-            onToggle: onToggle,
-            onEdit: onEdit,
-            onMove: onMove,
-            onSecondary: onSecondary,
-          ),
-        ),
-        const Divider(height: 1, color: AppColors.line),
-        Expanded(
-          child: _SlotPane(
-            label: 'Après-midi',
-            slot: DaySlot.afternoon,
-            date: date,
-            tasks: CalendarOccurrences.forSlot(tasks: tasks, date: date, slot: DaySlot.afternoon),
-            onAdd: () => onAdd(DaySlot.afternoon),
-            onToggle: onToggle,
-            onEdit: onEdit,
-            onMove: onMove,
-            onSecondary: onSecondary,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -506,7 +538,8 @@ class _SlotPane extends StatelessWidget {
   final void Function(CalendarTask task) onToggle;
   final void Function(CalendarTask task) onEdit;
   final void Function(String id, DaySlot slot) onMove;
-  final void Function(Offset globalPosition, DaySlot slot, CalendarTask? task) onSecondary;
+  final void Function(Offset globalPosition, DaySlot slot, CalendarTask? task)
+  onSecondary;
 
   @override
   Widget build(BuildContext context) {
@@ -551,10 +584,13 @@ class _SlotPane extends StatelessWidget {
                       ? GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: onAdd,
-                          onSecondaryTapDown: (d) => onSecondary(d.globalPosition, slot, null),
+                          onSecondaryTapDown: (d) =>
+                              onSecondary(d.globalPosition, slot, null),
                           child: Center(
                             child: Text(
-                              candidate.isNotEmpty ? 'Déposer ici' : 'Clic pour ajouter',
+                              candidate.isNotEmpty
+                                  ? 'Déposer ici'
+                                  : 'Clic pour ajouter',
                               textAlign: TextAlign.center,
                               style: AppText.outfit(
                                 fontSize: 12,
@@ -571,56 +607,70 @@ class _SlotPane extends StatelessWidget {
                                 delegate: SliverChildBuilderDelegate(
                                   (context, i) {
                                     final taskIndex = i ~/ 2;
-                                    if (i.isOdd) return const SizedBox(height: 10);
+                                    if (i.isOdd) {
+                                      return const SizedBox(height: 10);
+                                    }
                                     final task = tasks[taskIndex];
                                     return CalendarTaskCard(
                                       task: task,
                                       done: task.isDoneOn(date),
                                       onToggle: () => onToggle(task),
                                       onEdit: () => onEdit(task),
-                                      onSecondary: (d) =>
-                                          onSecondary(d.globalPosition, slot, task),
+                                      onSecondary: (d) => onSecondary(
+                                        d.globalPosition,
+                                        slot,
+                                        task,
+                                      ),
                                       dragHandle: GestureDetector(
-                                        onSecondaryTapDown: (d) =>
-                                            onSecondary(d.globalPosition, slot, task),
+                                        onSecondaryTapDown: (d) => onSecondary(
+                                          d.globalPosition,
+                                          slot,
+                                          task,
+                                        ),
                                         child: Draggable<String>(
-                                        data: task.id,
-                                        dragAnchorStrategy: pointerDragAnchorStrategy,
-                                        feedback: Material(
-                                          color: Colors.transparent,
-                                          child: SizedBox(
-                                            width: 220,
-                                            child: Opacity(
-                                              opacity: 0.92,
-                                              child: CalendarTaskCard(
-                                                task: task,
-                                                done: task.isDoneOn(date),
-                                                onToggle: () {},
-                                                onEdit: () {},
-                                                onSecondary: (_) {},
+                                          data: task.id,
+                                          dragAnchorStrategy:
+                                              pointerDragAnchorStrategy,
+                                          feedback: Material(
+                                            color: Colors.transparent,
+                                            child: SizedBox(
+                                              width: 220,
+                                              child: Opacity(
+                                                opacity: 0.92,
+                                                child: CalendarTaskCard(
+                                                  task: task,
+                                                  done: task.isDoneOn(date),
+                                                  onToggle: () {},
+                                                  onEdit: () {},
+                                                  onSecondary: (_) {},
+                                                ),
                                               ),
                                             ),
                                           ),
-                                        ),
-                                        child: const Tooltip(
-                                          message: 'Glisser vers une autre demi-journée',
-                                          child: MouseRegion(
-                                            cursor: SystemMouseCursors.grab,
-                                            child: Padding(
-                                              padding: EdgeInsets.only(right: 6, top: 2),
-                                              child: Icon(
-                                                Icons.drag_indicator,
-                                                size: 20,
-                                                color: AppColors.muted,
+                                          child: const Tooltip(
+                                            message: 'Glisser vers une autre demi-journée',
+                                            child: MouseRegion(
+                                              cursor: SystemMouseCursors.grab,
+                                              child: Padding(
+                                                padding: EdgeInsets.only(
+                                                  right: 6,
+                                                  top: 2,
+                                                ),
+                                                child: Icon(
+                                                  Icons.drag_indicator,
+                                                  size: 20,
+                                                  color: AppColors.muted,
+                                                ),
                                               ),
                                             ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  );
-                                },
-                                childCount: tasks.isEmpty ? 0 : tasks.length * 2 - 1,
+                                    );
+                                  },
+                                  childCount: tasks.isEmpty
+                                      ? 0
+                                      : tasks.length * 2 - 1,
                                 ),
                               ),
                             ),
@@ -646,10 +696,7 @@ class _SlotPane extends StatelessWidget {
 }
 
 class _JournalDayCard extends StatelessWidget {
-  const _JournalDayCard({
-    required this.filled,
-    required this.onTap,
-  });
+  const _JournalDayCard({required this.filled, required this.onTap});
 
   final bool filled;
   final VoidCallback onTap;
@@ -669,7 +716,9 @@ class _JournalDayCard extends StatelessWidget {
                 : AppColors.bg.withValues(alpha: 0.55),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: filled ? AppColors.accent.withValues(alpha: 0.5) : AppColors.line,
+              color: filled
+                  ? AppColors.accent.withValues(alpha: 0.5)
+                  : AppColors.line,
             ),
           ),
           child: Row(
