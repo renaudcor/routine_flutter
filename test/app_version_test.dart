@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:routine/services/app_version.dart';
 import 'package:routine/services/github_release.dart';
+import 'package:routine/services/updater_script.dart';
 
 void main() {
   test('lit un tag semver GitHub', () {
@@ -51,5 +52,25 @@ void main() {
       ],
     });
     expect(release.version?.toString(), '1.2.1');
+  });
+
+  test('le script Windows tue le PID puis copie sans bloquer sur find', () {
+    final batch = windowsUpdateBatch(
+      pid: 4242,
+      sourceDir: r'C:\Temp\payload',
+      destDir: r'C:\Apps\Routine',
+      exePath: r'C:\Apps\Routine\routine.exe',
+    );
+    expect(batch, contains('taskkill /F /PID 4242 /T'));
+    expect(batch, contains('robocopy'));
+    expect(batch, contains('if errorlevel 8'));
+    expect(batch, isNot(contains('find')));
+    expect(batch.toLowerCase(), isNot(contains('xcopy')));
+  });
+
+  test('le lanceur VBS cache la fenêtre cmd', () {
+    final vbs = windowsHiddenCmdLauncher(r'C:\Temp\routine-apply-update.cmd');
+    expect(vbs, contains('Wscript.Shell'));
+    expect(vbs, contains(', 0, False'));
   });
 }

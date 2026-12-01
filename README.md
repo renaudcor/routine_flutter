@@ -17,7 +17,7 @@ Les données restent en local, dans `%APPDATA%\Routine`.
 
 ## Installation
 
-Sur la [page Releases](https://github.com/renaudcor/routine_flutter/releases/latest), télécharger **`Routine-1.4.0-windows.zip`** (le build Windows, avec `routine.exe`).  
+Sur la [page Releases](https://github.com/renaudcor/routine_flutter/releases/latest), télécharger **`Routine-1.4.1-windows.zip`** (le build Windows, avec `routine.exe`).  
 Ne pas prendre *Source code (zip)* : ce sont les sources du dépôt.
 
 1. Extraire le dossier `Routine`
@@ -35,4 +35,4 @@ flutter test
 flutter run -d windows
 ```
 
-La version affichée dans Options vient de `pubspec.yaml` (`1.4.0`). Une nouvelle release GitHub doit être taguée `vX.Y.Z` avec un zip `Routine-X.Y.Z-windows.zip`.
+La version affichée dans Options vient de `pubspec.yaml` (`1.4.1`). Une nouvelle release GitHub doit être taguée `vX.Y.Z` avec un zip `Routine-X.Y.Z-windows.zip`.

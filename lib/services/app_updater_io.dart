@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 
 import 'app_version.dart';
 import 'github_release.dart';
+import 'updater_script.dart';
 
 class UpdateCheck {
   const UpdateCheck({
@@ -146,30 +147,25 @@ class AppUpdater {
   Future<void> _launchSwap(Directory payload) async {
     final dest = File(Platform.resolvedExecutable).parent.path;
     final exe = Platform.resolvedExecutable;
-    final script = File(p.join(Directory.systemTemp.path, 'routine-apply-update.cmd'));
-    final src = payload.path;
+    final temp = Directory.systemTemp.path;
+    final script = File(p.join(temp, 'routine-apply-update.cmd'));
+    final launcher = File(p.join(temp, 'routine-apply-update.vbs'));
     script.writeAsStringSync(
-      '''
-@echo off
-setlocal
-:wait
-tasklist /FI "PID eq $pid" | find /I "routine.exe" >nul
-if not errorlevel 1 (
-  timeout /t 1 /nobreak >nul
-  goto wait
-)
-xcopy /E /Y /I /Q "$src\\*" "$dest\\"
-if errorlevel 1 exit /b 1
-start "" "$exe"
-''',
+      windowsUpdateBatch(
+        pid: pid,
+        sourceDir: payload.path,
+        destDir: dest,
+        exePath: exe,
+      ),
       flush: true,
     );
+    launcher.writeAsStringSync(windowsHiddenCmdLauncher(script.path), flush: true);
     await Process.start(
-      'cmd.exe',
-      ['/c', script.path],
+      'wscript.exe',
+      ['//B', '//nologo', launcher.path],
       mode: ProcessStartMode.detached,
     );
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await Future<void>.delayed(const Duration(milliseconds: 400));
     exit(0);
   }
 }
