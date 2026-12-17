@@ -55,21 +55,22 @@ class CalendarTask {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'startDate': dateKey(startDate),
-        'slot': slot.name,
-        'unit': unit.name,
-        'interval': interval,
-        'description': description,
-        'completed': completed.toList()..sort(),
-      };
+    'id': id,
+    'title': title,
+    'startDate': dateKey(startDate),
+    'slot': slot.name,
+    'unit': unit.name,
+    'interval': interval,
+    'description': description,
+    'completed': completed.toList()..sort(),
+  };
 
   factory CalendarTask.fromJson(Map<String, dynamic> json) {
     return CalendarTask(
       id: json['id'] as String? ?? '',
       title: json['title'] as String? ?? '',
-      startDate: parseDateKey(json['startDate'] as String? ?? '') ?? DateTime.now(),
+      startDate:
+          parseDateKey(json['startDate'] as String? ?? '') ?? DateTime.now(),
       slot: json['slot'] == 'afternoon' ? DaySlot.afternoon : DaySlot.morning,
       unit: RecurrenceUnit.values.firstWhere(
         (u) => u.name == json['unit'],
@@ -86,19 +87,17 @@ class CalendarTask {
 }
 
 class CalendarBook {
-  CalendarBook({
-    List<int>? visibleWeekdays,
-    List<CalendarTask>? tasks,
-  })  : visibleWeekdays = _normalizeDays(visibleWeekdays),
-        tasks = tasks ?? [];
+  CalendarBook({List<int>? visibleWeekdays, List<CalendarTask>? tasks})
+    : visibleWeekdays = _normalizeDays(visibleWeekdays),
+      tasks = tasks ?? [];
 
   List<int> visibleWeekdays;
   List<CalendarTask> tasks;
 
   Map<String, dynamic> toJson() => {
-        'visibleWeekdays': visibleWeekdays,
-        'tasks': [for (final t in tasks) t.toJson()],
-      };
+    'visibleWeekdays': visibleWeekdays,
+    'tasks': [for (final t in tasks) t.toJson()],
+  };
 
   factory CalendarBook.fromJson(Map<String, dynamic> json) {
     final days = json['visibleWeekdays'];

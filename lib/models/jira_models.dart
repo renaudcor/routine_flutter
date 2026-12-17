@@ -126,12 +126,14 @@ class JiraTransition {
 
 class JiraWorklog {
   const JiraWorklog({
+    required this.id,
     required this.author,
     required this.timeSpent,
     required this.started,
     this.comment = '',
   });
 
+  final String id;
   final String author;
   final String timeSpent;
   final String started;
@@ -157,6 +159,9 @@ class JiraIssueDetail {
     this.originalEstimate = '',
     this.remainingEstimate = '',
     this.timeSpent = '',
+    this.originalEstimateSeconds = 0,
+    this.remainingEstimateSeconds = 0,
+    this.timeSpentSeconds = 0,
     this.assignee = '',
     this.reporter = '',
     this.labels = const [],
@@ -172,6 +177,9 @@ class JiraIssueDetail {
   final String originalEstimate;
   final String remainingEstimate;
   final String timeSpent;
+  final int originalEstimateSeconds;
+  final int remainingEstimateSeconds;
+  final int timeSpentSeconds;
   final String assignee;
   final String reporter;
   final List<String> labels;

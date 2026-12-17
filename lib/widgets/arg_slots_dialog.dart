@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/launcher_button.dart';
 import '../services/arg_slots.dart';
 import '../theme/app_colors.dart';
@@ -60,10 +61,11 @@ class _ArgSlotsDialogState extends State<ArgSlotsDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final t = S.of(context);
     return AlertDialog(
       backgroundColor: AppColors.card,
       title: Text(
-        'Arguments — ${widget.button.title}',
+        t.argsFor(widget.button.title),
         style: AppText.display(color: AppColors.ink),
       ),
       content: SizedBox(
@@ -80,7 +82,7 @@ class _ArgSlotsDialogState extends State<ArgSlotsDialog> {
               if (widget.button.askArgs) ...[
                 const SizedBox(height: 14),
                 Text(
-                  'Arguments supplémentaires',
+                  t.extraArgs,
                   style: AppText.outfit(color: AppColors.muted, fontSize: 13),
                 ),
                 const SizedBox(height: 6),
@@ -98,7 +100,7 @@ class _ArgSlotsDialogState extends State<ArgSlotsDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Annuler', style: TextStyle(color: AppColors.ink)),
+          child: Text(t.cancel, style: const TextStyle(color: AppColors.ink)),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -106,18 +108,23 @@ class _ArgSlotsDialogState extends State<ArgSlotsDialog> {
             foregroundColor: AppColors.accentInk,
           ),
           onPressed: () => Navigator.pop(context, _assembled()),
-          child: const Text('Lancer'),
+          child: Text(t.launch),
         ),
       ],
     );
   }
 
   Widget _slotBlock(int index, ArgSlot slot) {
-    final title = slot.label.trim().isEmpty ? 'Choix ${index + 1}' : slot.label;
+    final title = slot.label.trim().isEmpty
+        ? S.of(context).choiceN(index + 1)
+        : slot.label;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: AppText.outfit(color: AppColors.muted, fontSize: 13)),
+        Text(
+          title,
+          style: AppText.outfit(color: AppColors.muted, fontSize: 13),
+        ),
         if (slot.choices.isNotEmpty) ...[
           const SizedBox(height: 6),
           Wrap(
@@ -130,7 +137,9 @@ class _ArgSlotsDialogState extends State<ArgSlotsDialog> {
                   selected: _selected[index] == c,
                   selectedColor: AppColors.accent,
                   labelStyle: TextStyle(
-                    color: _selected[index] == c ? AppColors.accentInk : AppColors.ink,
+                    color: _selected[index] == c
+                        ? AppColors.accentInk
+                        : AppColors.ink,
                   ),
                   backgroundColor: AppColors.bg,
                   side: const BorderSide(color: AppColors.line),

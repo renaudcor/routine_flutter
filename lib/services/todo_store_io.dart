@@ -16,14 +16,18 @@ class TodoStore {
     await AppDataPaths.migrateFile(file, 'todos.json');
     if (await file.exists()) return;
     await file.parent.create(recursive: true);
-    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(TodoList().toJson()));
+    await file.writeAsString(
+      const JsonEncoder.withIndent('  ').convert(TodoList().toJson()),
+    );
   }
 
   Future<TodoList> read() async {
     await ensureSeeded();
     final json = jsonDecode(await file.readAsString());
     if (json is! Map) return TodoList();
-    return TodoRules.sanitizeList(TodoList.fromJson(Map<String, dynamic>.from(json)));
+    return TodoRules.sanitizeList(
+      TodoList.fromJson(Map<String, dynamic>.from(json)),
+    );
   }
 
   Future<void> write(TodoList list) async {

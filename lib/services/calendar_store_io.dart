@@ -16,9 +16,9 @@ class CalendarStore {
     await AppDataPaths.migrateFile(file, 'calendar.json');
     if (await file.exists()) return;
     await file.parent.create(recursive: true);
-    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(
-      CalendarBook().toJson(),
-    ));
+    await file.writeAsString(
+      const JsonEncoder.withIndent('  ').convert(CalendarBook().toJson()),
+    );
   }
 
   Future<CalendarBook> read() async {

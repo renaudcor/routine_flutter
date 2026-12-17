@@ -26,18 +26,19 @@ class TodoItem {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'done': done,
-        'created': created.toIso8601String(),
-      };
+    'id': id,
+    'title': title,
+    'done': done,
+    'created': created.toIso8601String(),
+  };
 
   factory TodoItem.fromJson(Map<String, dynamic> json) {
     return TodoItem(
       id: json['id'] as String? ?? '',
       title: json['title'] as String? ?? '',
       done: json['done'] as bool? ?? false,
-      created: DateTime.tryParse(json['created'] as String? ?? '') ?? DateTime.now(),
+      created:
+          DateTime.tryParse(json['created'] as String? ?? '') ?? DateTime.now(),
     );
   }
 }
@@ -48,8 +49,8 @@ class TodoList {
   List<TodoItem> items;
 
   Map<String, dynamic> toJson() => {
-        'items': [for (final item in items) item.toJson()],
-      };
+    'items': [for (final item in items) item.toJson()],
+  };
 
   factory TodoList.fromJson(Map<String, dynamic> json) {
     return TodoList(

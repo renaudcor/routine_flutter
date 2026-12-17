@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/calendar_task.dart';
+import '../models/note_binder.dart';
 import '../models/note_entry.dart';
 import '../services/app_settings_store.dart';
 import '../services/notes_navigator.dart';
@@ -10,6 +12,7 @@ import '../services/notes_rules.dart';
 import '../services/notes_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import '../widgets/binder_tabs.dart';
 import '../widgets/journal_date_picker.dart';
 import '../widgets/note_editor.dart';
 
@@ -38,6 +41,12 @@ class _NotesScreenState extends State<NotesScreen> {
   String _folder = '';
   late DateTime _journalDay;
   int _navRequest = -1;
+  NoteBinder _binder = const NoteBinder();
+  String? _tabId;
+  final _notesStackKey = GlobalKey();
+  final _journalKey = GlobalKey();
+  var _journalTop = 0.0;
+  var _journalHeight = 0.0;
 
   NotesStore get _store => NotesStore.fromSettings(widget.settings.current);
   DateTime get _today => dateOnly(DateTime.now());
@@ -45,6 +54,23 @@ class _NotesScreenState extends State<NotesScreen> {
     for (final note in _notes)
       if (!NotesRules.isJournalFile(note.fileName)) note,
   ];
+
+  List<NoteEntry> get _visibleNotes {
+    final tabId = _binder.tabById(_tabId)?.id;
+    if (tabId == null) return _regularNotes;
+    return [
+      for (final note in _regularNotes)
+        if (_binder.tabIdOf(note.fileName) == tabId) note,
+    ];
+  }
+
+  static const _tabRailWidth = 46.0;
+  static const _tabTuck = 12.0;
+  static const _notesCardWidth = 268.0;
+
+  double get _tabPeek => _tabRailWidth - _tabTuck;
+
+  double get _notesColumnWidth => _notesCardWidth + _tabPeek;
 
   @override
   void initState() {
@@ -92,6 +118,7 @@ class _NotesScreenState extends State<NotesScreen> {
       final store = _store;
       final folder = NotesStore.resolveFolder(widget.settings.current);
       final notes = await store.list();
+      final binder = await store.readBinder();
       final journal = await store.ensureJournal(_journalDay);
       final filled = await store.journalDateKeys();
       if (!mounted) return;
@@ -120,6 +147,8 @@ class _NotesScreenState extends State<NotesScreen> {
       setState(() {
         _folder = folder;
         _notes = notes;
+        _binder = binder;
+        if (binder.tabById(_tabId) == null) _tabId = null;
         _selected = selected;
         _draft = draft;
         _dirty = false;
@@ -216,15 +245,22 @@ class _NotesScreenState extends State<NotesScreen> {
   }
 
   Future<void> _create() async {
+    final t = S.of(context);
     final title = await _askText(
-      title: 'Nouvelle note',
-      label: 'Titre',
-      confirm: 'Créer',
+      title: t.newNote,
+      label: t.titleLabel,
+      confirm: t.create,
     );
     if (title == null || title.trim().isEmpty) return;
     await _flush();
     try {
       final created = await _store.create(title.trim());
+      final tabId = _binder.tabById(_tabId)?.id;
+      if (tabId != null) {
+        final binder = _binder.assign(created.fileName, tabId);
+        await _store.writeBinder(binder);
+        _binder = binder;
+      }
       final content = await _store.read(created);
       if (!mounted) return;
       setState(() {
@@ -241,16 +277,22 @@ class _NotesScreenState extends State<NotesScreen> {
   }
 
   Future<void> _rename(NoteEntry note) async {
+    final t = S.of(context);
     final title = await _askText(
-      title: 'Renommer',
-      label: 'Titre',
+      title: t.rename,
+      label: t.titleLabel,
       value: note.title,
-      confirm: 'Enregistrer',
+      confirm: t.save,
     );
     if (title == null || title.trim().isEmpty) return;
     if (note.fileName == _selected?.fileName) await _flush();
     try {
       final renamed = await _store.rename(note, title.trim());
+      if (renamed.fileName != note.fileName) {
+        final binder = _binder.moveFile(note.fileName, renamed.fileName);
+        await _store.writeBinder(binder);
+        _binder = binder;
+      }
       await _reload(keepFileName: renamed.fileName);
     } catch (e) {
       if (!mounted) return;
@@ -261,28 +303,31 @@ class _NotesScreenState extends State<NotesScreen> {
   Future<void> _delete(NoteEntry note) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.card,
-        title: Text(
-          'Supprimer la note ?',
-          style: AppText.outfit(color: AppColors.ink),
-        ),
-        content: Text(
-          'Le fichier ${note.fileName} sera retiré du disque.',
-          style: AppText.outfit(color: AppColors.muted),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Annuler'),
+      builder: (context) {
+        final t = S.of(context);
+        return AlertDialog(
+          backgroundColor: AppColors.card,
+          title: Text(
+            t.deleteNoteTitle,
+            style: AppText.outfit(color: AppColors.ink),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            child: const Text('Supprimer'),
+          content: Text(
+            t.deleteNoteBody(note.fileName),
+            style: AppText.outfit(color: AppColors.muted),
           ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(t.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+              child: Text(t.delete),
+            ),
+          ],
+        );
+      },
     );
     if (ok != true) return;
     try {
@@ -291,6 +336,9 @@ class _NotesScreenState extends State<NotesScreen> {
         _saveTimer?.cancel();
       }
       await _store.delete(note);
+      final binder = _binder.forgetFile(note.fileName);
+      await _store.writeBinder(binder);
+      _binder = binder;
       await _reload();
     } catch (e) {
       if (!mounted) return;
@@ -315,10 +363,159 @@ class _NotesScreenState extends State<NotesScreen> {
     );
   }
 
+  Future<void> _persistBinder(NoteBinder next) async {
+    setState(() => _binder = next);
+    try {
+      await _store.writeBinder(next);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> _createTab() async {
+    final draft = await showBinderTabDialog(context);
+    if (draft == null || !mounted) return;
+    final id = 'onglet-${DateTime.now().microsecondsSinceEpoch}';
+    final next = _binder.addTab(id: id, name: draft.name, color: draft.color);
+    await _persistBinder(next);
+    if (!mounted) return;
+    setState(() => _tabId = id);
+  }
+
+  Future<void> _editTab(NoteTab tab) async {
+    final action = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        final t = S.of(context);
+        return AlertDialog(
+          backgroundColor: AppColors.card,
+          title: Text(
+            tab.name,
+            style: AppText.outfit(
+              color: AppColors.ink,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  t.edit,
+                  style: AppText.outfit(color: AppColors.ink),
+                ),
+                onTap: () => Navigator.pop(context, 'edit'),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  t.deleteTab,
+                  style: AppText.outfit(color: AppColors.danger),
+                ),
+                onTap: () => Navigator.pop(context, 'delete'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (!mounted || action == null) return;
+    if (action == 'edit') {
+      final draft = await showBinderTabDialog(
+        context,
+        title: S.of(context).editTab,
+        name: tab.name,
+        color: tab.color,
+        confirm: S.of(context).save,
+      );
+      if (draft == null) return;
+      await _persistBinder(
+        _binder.updateTab(tab.copyWith(name: draft.name, color: draft.color)),
+      );
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final t = S.of(context);
+        return AlertDialog(
+          backgroundColor: AppColors.card,
+          title: Text(
+            t.deleteTabQuestion,
+            style: AppText.outfit(
+              color: AppColors.ink,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          content: Text(
+            t.deleteTabBody(tab.name),
+            style: AppText.outfit(color: AppColors.muted),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(t.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+              child: Text(t.delete),
+            ),
+          ],
+        );
+      },
+    );
+    if (ok != true) return;
+    if (_tabId == tab.id) _tabId = null;
+    await _persistBinder(_binder.removeTab(tab.id));
+  }
+
+  Future<void> _assign(NoteEntry note) async {
+    final picked = await showAssignTabDialog(
+      context,
+      binder: _binder,
+      currentId: _binder.tabIdOf(note.fileName),
+    );
+    if (picked == null) return;
+    await _persistBinder(
+      _binder.assign(note.fileName, picked.isEmpty ? null : picked),
+    );
+  }
+
+  void _syncJournalBand() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final journal =
+          _journalKey.currentContext?.findRenderObject() as RenderBox?;
+      final stack =
+          _notesStackKey.currentContext?.findRenderObject() as RenderBox?;
+      if (journal == null ||
+          stack == null ||
+          !journal.hasSize ||
+          !stack.hasSize) {
+        return;
+      }
+      final top = journal.localToGlobal(Offset.zero, ancestor: stack).dy;
+      final height = journal.size.height;
+      if ((_journalTop - top).abs() < 0.5 &&
+          (_journalHeight - height).abs() < 0.5) {
+        return;
+      }
+      setState(() {
+        _journalTop = top;
+        _journalHeight = height;
+      });
+    });
+  }
+
   Widget _journalTile() {
+    final t = S.of(context);
     final selected = NotesRules.isJournalFile(_selected?.fileName ?? '');
     final isToday = _journalDay == _today;
     return Material(
+      key: _journalKey,
       color: Colors.transparent,
       child: ListTile(
         dense: true,
@@ -330,7 +527,7 @@ class _NotesScreenState extends State<NotesScreen> {
           color: selected ? AppColors.accent : AppColors.muted,
         ),
         title: Text(
-          isToday ? 'Journal du jour' : 'Journal',
+          isToday ? t.journalToday : t.journal,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: AppText.outfit(
@@ -339,7 +536,7 @@ class _NotesScreenState extends State<NotesScreen> {
           ),
         ),
         subtitle: Text(
-          NotesRules.journalTitle(_journalDay).replaceFirst('Journal · ', ''),
+          t.dateLine(_journalDay),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: AppText.outfit(fontSize: 12, color: AppColors.muted),
@@ -349,13 +546,13 @@ class _NotesScreenState extends State<NotesScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
-              tooltip: 'Jour précédent',
+              tooltip: t.prevDay,
               visualDensity: VisualDensity.compact,
               onPressed: () => _shiftJournal(-1),
               icon: const Icon(Icons.chevron_left, color: AppColors.ink),
             ),
             IconButton(
-              tooltip: 'Choisir une date',
+              tooltip: t.pickDate,
               visualDensity: VisualDensity.compact,
               onPressed: _pickJournalDate,
               icon: const Icon(
@@ -365,7 +562,7 @@ class _NotesScreenState extends State<NotesScreen> {
               ),
             ),
             IconButton(
-              tooltip: 'Jour suivant',
+              tooltip: t.nextDay,
               visualDensity: VisualDensity.compact,
               onPressed: isToday ? null : () => _shiftJournal(1),
               icon: Icon(
@@ -383,6 +580,8 @@ class _NotesScreenState extends State<NotesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = S.of(context);
+    _syncJournalBand();
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: SafeArea(
@@ -398,7 +597,7 @@ class _NotesScreenState extends State<NotesScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'CARNET',
+                          t.notebookKicker,
                           style: AppText.outfit(
                             fontSize: 11,
                             letterSpacing: 1.8,
@@ -406,7 +605,7 @@ class _NotesScreenState extends State<NotesScreen> {
                           ),
                         ),
                         Text(
-                          'Notes',
+                          t.notes,
                           style: AppText.display(
                             fontSize: 32,
                             fontWeight: FontWeight.w600,
@@ -420,7 +619,7 @@ class _NotesScreenState extends State<NotesScreen> {
                   FilledButton.icon(
                     onPressed: _create,
                     icon: const Icon(Icons.add_rounded),
-                    label: const Text('Nouvelle note'),
+                    label: Text(t.newNote),
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.accent,
                       foregroundColor: AppColors.accentInk,
@@ -431,7 +630,7 @@ class _NotesScreenState extends State<NotesScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                _folder.isEmpty ? 'Dossier défini dans Options' : _folder,
+                _folder.isEmpty ? t.folderInOptions : _folder,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppText.mono(fontSize: 12, color: AppColors.muted),
@@ -450,75 +649,163 @@ class _NotesScreenState extends State<NotesScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SizedBox(
-                      width: 280,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: AppColors.card.withValues(alpha: 0.72),
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(color: AppColors.line),
-                        ),
-                        child: ListView.separated(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          itemCount: 1 + _regularNotes.length,
-                          separatorBuilder: (_, _) =>
-                              const Divider(height: 1, color: AppColors.line),
-                          itemBuilder: (context, index) {
-                            if (index == 0) return _journalTile();
-                            final note = _regularNotes[index - 1];
-                            final selected =
-                                note.fileName == _selected?.fileName;
-                            return Material(
-                              color: Colors.transparent,
-                              child: ListTile(
-                                selected: selected,
-                                selectedTileColor: AppColors.accent.withValues(
-                                  alpha: 0.14,
-                                ),
-                                title: Text(
-                                  note.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppText.outfit(
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.ink,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  note.fileName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppText.mono(
-                                    fontSize: 11,
-                                    color: AppColors.muted,
-                                  ),
-                                ),
-                                onTap: () => _select(note),
-                                trailing: PopupMenuButton<String>(
-                                  color: AppColors.card,
-                                  onSelected: (value) {
-                                    if (value == 'rename') _rename(note);
-                                    if (value == 'delete') _delete(note);
-                                  },
-                                  itemBuilder: (_) => const [
-                                    PopupMenuItem(
-                                      value: 'rename',
-                                      child: Text('Renommer'),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'delete',
-                                      child: Text(
-                                        'Supprimer',
-                                        style: TextStyle(
-                                          color: AppColors.danger,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                      width: _notesColumnWidth,
+                      child: Stack(
+                        key: _notesStackKey,
+                        children: [
+                          if (_journalHeight > 0)
+                            Positioned(
+                              left: 0,
+                              top: _journalTop + _journalHeight,
+                              bottom: 0,
+                              width: _tabRailWidth,
+                              child: BinderRail(
+                                binder: _binder,
+                                selectedId: _binder.tabById(_tabId)?.id,
+                                onSelect: (id) => setState(() => _tabId = id),
+                                onCreate: _createTab,
+                                onEdit: _editTab,
                               ),
-                            );
-                          },
-                        ),
+                            ),
+                          Positioned(
+                            left: _tabPeek,
+                            top: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: AppColors.card,
+                                borderRadius: BorderRadius.circular(22),
+                                border: Border.all(color: AppColors.line),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _journalTile(),
+                                  const Divider(
+                                    height: 1,
+                                    color: AppColors.line,
+                                  ),
+                                  Expanded(
+                                    child: ListView.separated(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 4,
+                                      ),
+                                      itemCount: _visibleNotes.isEmpty
+                                          ? 1
+                                          : _visibleNotes.length,
+                                      separatorBuilder: (_, _) => const Divider(
+                                        height: 1,
+                                        color: AppColors.line,
+                                      ),
+                                      itemBuilder: (context, index) {
+                                        if (_visibleNotes.isEmpty) {
+                                          return Padding(
+                                            padding: const EdgeInsets.all(16),
+                                            child: Text(
+                                              _tabId == null
+                                                  ? t.noNotesYet
+                                                  : t.noNotesInTab,
+                                              style: AppText.outfit(
+                                                color: AppColors.muted,
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                        final note = _visibleNotes[index];
+                                        final selected =
+                                            note.fileName ==
+                                            _selected?.fileName;
+                                        final tab = _binder.tabById(
+                                          _binder.tabIdOf(note.fileName),
+                                        );
+                                        return Material(
+                                          color: Colors.transparent,
+                                          child: ListTile(
+                                            selected: selected,
+                                            selectedTileColor: AppColors.accent
+                                                .withValues(alpha: 0.14),
+                                            leading: tab == null
+                                                ? null
+                                                : Container(
+                                                    width: 8,
+                                                    height: 28,
+                                                    decoration: BoxDecoration(
+                                                      color: AppColors.parseHex(
+                                                        tab.color,
+                                                        fallback: binderCover,
+                                                      ),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            4,
+                                                          ),
+                                                    ),
+                                                  ),
+                                            title: Text(
+                                              note.title,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: AppText.outfit(
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.ink,
+                                              ),
+                                            ),
+                                            subtitle: Text(
+                                              note.fileName,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: AppText.mono(
+                                                fontSize: 11,
+                                                color: AppColors.muted,
+                                              ),
+                                            ),
+                                            onTap: () => _select(note),
+                                            trailing: PopupMenuButton<String>(
+                                              color: AppColors.card,
+                                              onSelected: (value) {
+                                                if (value == 'assign') {
+                                                  _assign(note);
+                                                }
+                                                if (value == 'rename') {
+                                                  _rename(note);
+                                                }
+                                                if (value == 'delete') {
+                                                  _delete(note);
+                                                }
+                                              },
+                                              itemBuilder: (context) {
+                                                final menu = S.of(context);
+                                                return [
+                                                  PopupMenuItem(
+                                                    value: 'assign',
+                                                    child: Text(menu.classify),
+                                                  ),
+                                                  PopupMenuItem(
+                                                    value: 'rename',
+                                                    child: Text(menu.rename),
+                                                  ),
+                                                  PopupMenuItem(
+                                                    value: 'delete',
+                                                    child: Text(
+                                                      menu.delete,
+                                                      style: const TextStyle(
+                                                        color: AppColors.danger,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ];
+                                              },
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -532,7 +819,7 @@ class _NotesScreenState extends State<NotesScreen> {
                         child: _selected == null
                             ? Center(
                                 child: Text(
-                                  'Choisissez une note pour l’éditer',
+                                  t.chooseNote,
                                   style: AppText.outfit(color: AppColors.muted),
                                 ),
                               )
@@ -567,10 +854,10 @@ class _NotesScreenState extends State<NotesScreen> {
                                           ),
                                           Text(
                                             _saving
-                                                ? 'Enregistrement…'
+                                                ? t.saving
                                                 : _dirty
-                                                ? 'Modification'
-                                                : 'Enregistré',
+                                                ? t.modified
+                                                : t.saved,
                                             style: AppText.outfit(
                                               fontSize: 12,
                                               color: AppColors.muted,
@@ -694,7 +981,7 @@ class _NoteTitleDialogState extends State<_NoteTitleDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Annuler'),
+          child: Text(S.of(context).cancel),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _controller.text),

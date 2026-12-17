@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_strings.dart';
 import '../services/app_settings_store.dart';
 import '../services/button_store.dart';
 import '../services/calendar_store.dart';
@@ -56,6 +57,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: Row(
@@ -79,14 +81,14 @@ class _AppShellState extends State<AppShell> {
                     const SizedBox(height: 18),
                     _SideTab(
                       icon: Icons.apps_rounded,
-                      label: 'Routines',
+                      label: s.navRoutines,
                       selected: _index == 0,
                       onTap: () => setState(() => _index = 0),
                     ),
                     const SizedBox(height: 8),
                     _SideTab(
                       icon: Icons.calendar_view_week_rounded,
-                      label: 'Agenda',
+                      label: s.navAgenda,
                       selected: _index == 1,
                       onTap: () => setState(() => _index = 1),
                     ),
@@ -100,7 +102,7 @@ class _AppShellState extends State<AppShell> {
                     const SizedBox(height: 8),
                     _SideTab(
                       icon: Icons.sticky_note_2_outlined,
-                      label: 'Notes',
+                      label: s.notes,
                       selected: _index == 3,
                       onTap: () => setState(() => _index = 3),
                     ),
@@ -114,7 +116,7 @@ class _AppShellState extends State<AppShell> {
                     const Spacer(),
                     _SideTab(
                       icon: Icons.tune_rounded,
-                      label: 'Options',
+                      label: s.navOptions,
                       selected: _index == 5,
                       onTap: () => setState(() => _index = 5),
                     ),
@@ -184,10 +186,14 @@ class _SideTab extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 14),
             decoration: BoxDecoration(
-              color: selected ? AppColors.accent.withValues(alpha: 0.16) : Colors.transparent,
+              color: selected
+                  ? AppColors.accent.withValues(alpha: 0.16)
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: selected ? AppColors.accent.withValues(alpha: 0.45) : Colors.transparent,
+                color: selected
+                    ? AppColors.accent.withValues(alpha: 0.45)
+                    : Colors.transparent,
               ),
             ),
             child: Column(

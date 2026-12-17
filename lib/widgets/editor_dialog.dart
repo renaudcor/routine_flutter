@@ -1,4 +1,7 @@
 import 'package:file_picker/file_picker.dart';
+
+import '../l10n/app_strings.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -77,7 +80,8 @@ class _EditorDialogState extends State<EditorDialog> {
     _confirm = b?.confirm ?? false;
     _askArgs = b?.askArgs ?? false;
     _slots = [
-      for (final slot in b?.argSlots ?? const <ArgSlot>[]) _SlotDraft.fromSlot(slot),
+      for (final slot in b?.argSlots ?? const <ArgSlot>[])
+        _SlotDraft.fromSlot(slot),
     ];
     _presets = [
       for (final preset in b?.stdinPresets ?? const <StdinPreset>[])
@@ -102,42 +106,41 @@ class _EditorDialogState extends State<EditorDialog> {
   }
 
   List<ArgSlot> _collectSlots() {
-    return [
-      for (final slot in _slots) slot.toSlot(),
-    ];
+    return [for (final slot in _slots) slot.toSlot()];
   }
 
   List<StdinPreset> _collectPresets() {
-    return [
-      for (final preset in _presets) preset.toPreset(),
-    ];
+    return [for (final preset in _presets) preset.toPreset()];
   }
 
   InputDecoration _dec(String hint) => InputDecoration(
-        hintText: hint,
-        filled: true,
-        fillColor: AppColors.bg,
-        hintStyle: const TextStyle(color: AppColors.muted),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.line),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.line),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.line),
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      );
+    hintText: hint,
+    filled: true,
+    fillColor: AppColors.bg,
+    hintStyle: const TextStyle(color: AppColors.muted),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppColors.line),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppColors.line),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppColors.line),
+    ),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+  );
 
   Widget _field(String label, Widget child) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: AppText.outfit(color: AppColors.muted, fontSize: 13)),
+        Text(
+          label,
+          style: AppText.outfit(color: AppColors.muted, fontSize: 13),
+        ),
         const SizedBox(height: 6),
         child,
       ],
@@ -147,9 +150,9 @@ class _EditorDialogState extends State<EditorDialog> {
   Future<void> _pickIcon() async {
     final dir = widget.iconsDirectory;
     if (dir == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Chargement d’icône indisponible en preview web.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(S.of(context).iconWebUnavailable)));
       return;
     }
     final path = await pickAndStoreIcon(iconsDirectory: dir, buttonId: _id);
@@ -162,13 +165,13 @@ class _EditorDialogState extends State<EditorDialog> {
 
   Future<void> _pickCommand() async {
     if (kIsWeb) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Le parcours de fichier est disponible dans routine.exe.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(S.of(context).browseDesktopOnly)));
       return;
     }
     final result = await FilePicker.platform.pickFiles(
-      dialogTitle: 'Choisir un fichier ou une application',
+      dialogTitle: S.of(context).chooseFile,
     );
     final path = result?.files.single.path;
     if (path == null || !mounted) return;
@@ -184,10 +187,16 @@ class _EditorDialogState extends State<EditorDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final t = S.of(context);
     final editing = widget.existing != null;
     final sectionIds = widget.sections.map((s) => s.id).toList();
-    final sectionValue = sectionIds.contains(_sectionId) ? _sectionId : sectionIds.first;
-    final dialogWidth = (MediaQuery.sizeOf(context).width - 48).clamp(320.0, 960.0);
+    final sectionValue = sectionIds.contains(_sectionId)
+        ? _sectionId
+        : sectionIds.first;
+    final dialogWidth = (MediaQuery.sizeOf(context).width - 48).clamp(
+      320.0,
+      960.0,
+    );
     return Dialog(
       backgroundColor: AppColors.card,
       shape: RoundedRectangleBorder(
@@ -210,7 +219,7 @@ class _EditorDialogState extends State<EditorDialog> {
                   children: [
                     Expanded(
                       child: Text(
-                        editing ? 'Modifier le bouton' : 'Nouveau bouton',
+                        editing ? t.editButton : t.newButton,
                         style: AppText.display(
                           fontSize: 22,
                           fontWeight: FontWeight.w500,
@@ -232,33 +241,35 @@ class _EditorDialogState extends State<EditorDialog> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _field(
-                          'Titre',
+                          t.titleLabel,
                           DoubleOutlineFocus(
                             child: TextFormField(
                               controller: _title,
                               maxLength: 80,
                               style: const TextStyle(color: AppColors.ink),
-                              decoration: _dec('Sauvegarde').copyWith(counterText: ''),
-                              validator: (v) =>
-                                  (v == null || v.trim().isEmpty) ? 'Obligatoire' : null,
+                              decoration: _dec('').copyWith(counterText: ''),
+                              validator: (v) => (v == null || v.trim().isEmpty)
+                                  ? t.required
+                                  : null,
                             ),
                           ),
                         ),
                         const SizedBox(height: 12),
                         _field(
-                          'Description',
+                          t.description,
                           DoubleOutlineFocus(
                             child: TextFormField(
                               controller: _description,
                               maxLength: 160,
                               style: const TextStyle(color: AppColors.ink),
-                              decoration: _dec('Optionnel').copyWith(counterText: ''),
+                              decoration: _dec(t.optional)
+                                  .copyWith(counterText: ''),
                             ),
                           ),
                         ),
                         const SizedBox(height: 12),
                         _field(
-                          'Section',
+                          t.section,
                           DoubleOutlineFocus(
                             child: DropdownButtonFormField<String>(
                               initialValue: sectionValue,
@@ -267,7 +278,10 @@ class _EditorDialogState extends State<EditorDialog> {
                               decoration: _dec(''),
                               items: [
                                 for (final s in widget.sections)
-                                  DropdownMenuItem(value: s.id, child: Text(s.title)),
+                                  DropdownMenuItem(
+                                    value: s.id,
+                                    child: Text(s.title),
+                                  ),
                               ],
                               onChanged: (v) => _sectionId = v ?? sectionValue,
                             ),
@@ -275,7 +289,7 @@ class _EditorDialogState extends State<EditorDialog> {
                         ),
                         const SizedBox(height: 12),
                         _field(
-                          'Commande ou chemin',
+                          t.commandOrPath,
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -283,18 +297,22 @@ class _EditorDialogState extends State<EditorDialog> {
                                 child: DoubleOutlineFocus(
                                   child: TextFormField(
                                     controller: _command,
-                                    style: const TextStyle(color: AppColors.ink),
+                                    style: const TextStyle(
+                                      color: AppColors.ink,
+                                    ),
                                     decoration: _dec(
                                       r'C:\scripts\job.ps1  ou  notepad.exe  ou  dir',
                                     ),
                                     validator: (v) =>
-                                        (v == null || v.trim().isEmpty) ? 'Obligatoire' : null,
+                                        (v == null || v.trim().isEmpty)
+                                        ? t.required
+                                        : null,
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Tooltip(
-                                message: 'Parcourir un fichier ou une application',
+                                message: t.browseFile,
                                 child: IconButton.filled(
                                   onPressed: _pickCommand,
                                   style: IconButton.styleFrom(
@@ -309,7 +327,7 @@ class _EditorDialogState extends State<EditorDialog> {
                         ),
                         const SizedBox(height: 12),
                         _field(
-                          'Arguments (optionnels)',
+                          t.argumentsOptional,
                           DoubleOutlineFocus(
                             child: TextFormField(
                               controller: _args,
@@ -324,7 +342,7 @@ class _EditorDialogState extends State<EditorDialog> {
                         _presetsEditor(),
                         const SizedBox(height: 12),
                         _field(
-                          'Dossier de travail',
+                          t.workingFolder,
                           DoubleOutlineFocus(
                             child: TextFormField(
                               controller: _cwd,
@@ -335,21 +353,30 @@ class _EditorDialogState extends State<EditorDialog> {
                         ),
                         const SizedBox(height: 12),
                         _field(
-                          'Type',
+                          t.typeLabel,
                           DoubleOutlineFocus(
                             child: DropdownButtonFormField<String>(
                               initialValue: _mode,
                               dropdownColor: AppColors.bg2,
                               style: const TextStyle(color: AppColors.ink),
                               decoration: _dec(''),
-                              items: const [
-                                DropdownMenuItem(value: 'auto', child: Text('Automatique')),
-                                DropdownMenuItem(value: 'exe', child: Text('Exécutable')),
+                              items: [
+                                DropdownMenuItem(
+                                  value: 'auto',
+                                  child: Text(t.automatic),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'exe',
+                                  child: Text(t.executable),
+                                ),
                                 DropdownMenuItem(
                                   value: 'script',
-                                  child: Text('Script (.ps1, .bat, .py, .js)'),
+                                  child: Text(t.scriptType),
                                 ),
-                                DropdownMenuItem(value: 'shell', child: Text('Commande shell')),
+                                DropdownMenuItem(
+                                  value: 'shell',
+                                  child: Text(t.shellCommand),
+                                ),
                               ],
                               onChanged: (v) => _mode = v ?? 'auto',
                             ),
@@ -357,21 +384,21 @@ class _EditorDialogState extends State<EditorDialog> {
                         ),
                         const SizedBox(height: 12),
                         _field(
-                          'Sortie',
+                          t.output,
                           DoubleOutlineFocus(
                             child: DropdownButtonFormField<String>(
                               initialValue: _output,
                               dropdownColor: AppColors.bg2,
                               style: const TextStyle(color: AppColors.ink),
                               decoration: _dec(''),
-                              items: const [
+                              items: [
                                 DropdownMenuItem(
                                   value: 'app',
-                                  child: Text('Journal dans l’application'),
+                                  child: Text(t.logInApp),
                                 ),
                                 DropdownMenuItem(
                                   value: 'native',
-                                  child: Text('Terminal Windows natif'),
+                                  child: Text(t.nativeTerminal),
                                 ),
                               ],
                               onChanged: (v) => _output = v ?? 'app',
@@ -379,39 +406,59 @@ class _EditorDialogState extends State<EditorDialog> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        Text('Icône', style: AppText.outfit(color: AppColors.muted, fontSize: 13)),
+                        Text(
+                          t.icon,
+                          style: AppText.outfit(
+                            color: AppColors.muted,
+                            fontSize: 13,
+                          ),
+                        ),
                         const SizedBox(height: 6),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
                           children: [
                             _iconChip(
-                              selected: _iconPreset.isEmpty && _iconPath.isEmpty,
+                              selected:
+                                  _iconPreset.isEmpty && _iconPath.isEmpty,
                               onTap: () => setState(() {
                                 _iconPreset = '';
                                 _iconPath = '';
                               }),
-                              child: const Icon(Icons.horizontal_rule, size: 18, color: AppColors.muted),
+                              child: const Icon(
+                                Icons.horizontal_rule,
+                                size: 18,
+                                color: AppColors.muted,
+                              ),
                             ),
                             for (final e in PresetIcons.names.entries)
                               _iconChip(
-                                selected: _iconPreset == e.key && _iconPath.isEmpty,
+                                selected:
+                                    _iconPreset == e.key && _iconPath.isEmpty,
                                 onTap: () => setState(() {
                                   _iconPreset = e.key;
                                   _iconPath = '';
                                 }),
-                                child: Icon(e.value, size: 18, color: AppColors.ink),
+                                child: Icon(
+                                  e.value,
+                                  size: 18,
+                                  color: AppColors.ink,
+                                ),
                               ),
                             _iconChip(
                               selected: _iconPath.isNotEmpty,
                               onTap: _pickIcon,
-                              child: const Icon(Icons.folder_open, size: 18, color: AppColors.ink),
+                              child: const Icon(
+                                Icons.folder_open,
+                                size: 18,
+                                color: AppColors.ink,
+                              ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 12),
                         _field(
-                          'Couleur',
+                          t.color,
                           Wrap(
                             spacing: 8,
                             runSpacing: 8,
@@ -443,25 +490,35 @@ class _EditorDialogState extends State<EditorDialog> {
                             children: [
                               CheckboxListTile(
                                 value: _confirm,
-                                onChanged: (v) => setState(() => _confirm = v ?? false),
+                                onChanged: (v) =>
+                                    setState(() => _confirm = v ?? false),
                                 contentPadding: EdgeInsets.zero,
                                 activeColor: AppColors.accent,
                                 title: Text(
-                                  'Demander confirmation avant lancement',
-                                  style: AppText.outfit(color: AppColors.ink, fontSize: 14),
+                                  t.confirmBeforeLaunch,
+                                  style: AppText.outfit(
+                                    color: AppColors.ink,
+                                    fontSize: 14,
+                                  ),
                                 ),
-                                controlAffinity: ListTileControlAffinity.leading,
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
                               ),
                               CheckboxListTile(
                                 value: _askArgs,
-                                onChanged: (v) => setState(() => _askArgs = v ?? false),
+                                onChanged: (v) =>
+                                    setState(() => _askArgs = v ?? false),
                                 contentPadding: EdgeInsets.zero,
                                 activeColor: AppColors.accent,
                                 title: Text(
-                                  'Demander des arguments supplémentaires au lancement',
-                                  style: AppText.outfit(color: AppColors.ink, fontSize: 14),
+                                  t.askExtraArgs,
+                                  style: AppText.outfit(
+                                    color: AppColors.ink,
+                                    fontSize: 14,
+                                  ),
                                 ),
-                                controlAffinity: ListTileControlAffinity.leading,
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
                               ),
                             ],
                           ),
@@ -481,7 +538,7 @@ class _EditorDialogState extends State<EditorDialog> {
                           side: const BorderSide(color: Color(0x59E07A5F)),
                           shape: const StadiumBorder(),
                         ),
-                        child: const Text('Supprimer'),
+                        child: Text(t.delete),
                       ),
                     const Spacer(),
                     OutlinedButton(
@@ -491,7 +548,7 @@ class _EditorDialogState extends State<EditorDialog> {
                         side: const BorderSide(color: AppColors.line),
                         shape: const StadiumBorder(),
                       ),
-                      child: const Text('Annuler'),
+                      child: Text(t.cancel),
                     ),
                     const SizedBox(width: 10),
                     FilledButton(
@@ -522,9 +579,8 @@ class _EditorDialogState extends State<EditorDialog> {
                           );
                           Navigator.pop(context, saved);
                         } catch (e) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('$e')),
-                          );
+                          ScaffoldMessenger.of(context)
+                              .showSnackBar(SnackBar(content: Text('$e')));
                         }
                       },
                       style: FilledButton.styleFrom(
@@ -532,7 +588,7 @@ class _EditorDialogState extends State<EditorDialog> {
                         foregroundColor: AppColors.accentInk,
                         shape: const StadiumBorder(),
                       ),
-                      child: const Text('Enregistrer'),
+                      child: Text(t.save),
                     ),
                   ],
                 ),
@@ -545,6 +601,7 @@ class _EditorDialogState extends State<EditorDialog> {
   }
 
   Widget _slotsEditor() {
+    final t = S.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -552,19 +609,22 @@ class _EditorDialogState extends State<EditorDialog> {
           children: [
             Expanded(
               child: Text(
-                'Choix au lancement',
+                t.launchChoices,
                 style: AppText.outfit(color: AppColors.muted, fontSize: 13),
               ),
             ),
             TextButton.icon(
               onPressed: () => setState(() => _slots.add(_SlotDraft.empty())),
               icon: const Icon(Icons.add, size: 18, color: AppColors.accent),
-              label: const Text('Ajouter un choix', style: TextStyle(color: AppColors.accent)),
+              label: Text(
+                t.addChoice,
+                style: const TextStyle(color: AppColors.accent),
+              ),
             ),
           ],
         ),
         Text(
-          'Un groupe = une question (pays, mode, champ libre…). Les valeurs restent éditables au lancement.',
+          t.choicesHelp,
           style: AppText.outfit(color: AppColors.muted, fontSize: 12),
         ),
         const SizedBox(height: 8),
@@ -586,109 +646,137 @@ class _EditorDialogState extends State<EditorDialog> {
       child: Material(
         color: Colors.transparent,
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: slot.label,
-                  style: const TextStyle(color: AppColors.ink),
-                  decoration: _dec('Libellé (ex. Pays)'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: slot.label,
+                    style: const TextStyle(color: AppColors.ink),
+                    decoration: _dec(S.of(context).labelExample),
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Monter',
-                onPressed: index == 0
-                    ? null
-                    : () => setState(() {
+                IconButton(
+                  tooltip: S.of(context).moveUp,
+                  onPressed: index == 0
+                      ? null
+                      : () => setState(() {
                           final item = _slots.removeAt(index);
                           _slots.insert(index - 1, item);
                         }),
-                icon: const Icon(Icons.arrow_upward, size: 18, color: AppColors.muted),
-              ),
-              IconButton(
-                tooltip: 'Descendre',
-                onPressed: index >= _slots.length - 1
-                    ? null
-                    : () => setState(() {
+                  icon: const Icon(
+                    Icons.arrow_upward,
+                    size: 18,
+                    color: AppColors.muted,
+                  ),
+                ),
+                IconButton(
+                  tooltip: S.of(context).moveDown,
+                  onPressed: index >= _slots.length - 1
+                      ? null
+                      : () => setState(() {
                           final item = _slots.removeAt(index);
                           _slots.insert(index + 1, item);
                         }),
-                icon: const Icon(Icons.arrow_downward, size: 18, color: AppColors.muted),
-              ),
-              IconButton(
-                tooltip: 'Supprimer',
-                onPressed: () => setState(() {
-                  _slots.removeAt(index).dispose();
-                }),
-                icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.danger),
-              ),
-            ],
-          ),
-          CheckboxListTile(
-            value: slot.allowCustom,
-            onChanged: (value) => setState(() => slot.allowCustom = value ?? false),
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            activeColor: AppColors.accent,
-            title: Text(
-              'Inclure un champ libre',
-              style: AppText.outfit(color: AppColors.ink, fontSize: 13),
+                  icon: const Icon(
+                    Icons.arrow_downward,
+                    size: 18,
+                    color: AppColors.muted,
+                  ),
+                ),
+                IconButton(
+                  tooltip: S.of(context).delete,
+                  onPressed: () => setState(() {
+                    _slots.removeAt(index).dispose();
+                  }),
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    size: 18,
+                    color: AppColors.danger,
+                  ),
+                ),
+              ],
             ),
-            controlAffinity: ListTileControlAffinity.leading,
-          ),
-          for (var c = 0; c < slot.choices.length; c++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Valeur par défaut',
-                    onPressed: () => setState(() => slot.defaultIndex = c),
-                    icon: Icon(
-                      slot.defaultIndex == c ? Icons.star : Icons.star_border,
-                      size: 18,
-                      color: slot.defaultIndex == c ? AppColors.accent : AppColors.muted,
+            CheckboxListTile(
+              value: slot.allowCustom,
+              onChanged: (value) =>
+                  setState(() => slot.allowCustom = value ?? false),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              activeColor: AppColors.accent,
+              title: Text(
+                S.of(context).includeFreeField,
+                style: AppText.outfit(color: AppColors.ink, fontSize: 13),
+              ),
+              controlAffinity: ListTileControlAffinity.leading,
+            ),
+            for (var c = 0; c < slot.choices.length; c++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: S.of(context).defaultValue,
+                      onPressed: () => setState(() => slot.defaultIndex = c),
+                      icon: Icon(
+                        slot.defaultIndex == c ? Icons.star : Icons.star_border,
+                        size: 18,
+                        color: slot.defaultIndex == c
+                            ? AppColors.accent
+                            : AppColors.muted,
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: TextField(
-                      controller: slot.choices[c].label,
-                      style: const TextStyle(color: AppColors.ink),
-                      decoration: _dec('Nom affiché'),
+                    Expanded(
+                      child: TextField(
+                        controller: slot.choices[c].label,
+                        style: const TextStyle(color: AppColors.ink),
+                        decoration: _dec(S.of(context).displayName),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: slot.choices[c].value,
-                      style: const TextStyle(color: AppColors.ink, fontFamily: 'Consolas'),
-                      decoration: _dec('Valeur (ex. -France)'),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: slot.choices[c].value,
+                        style: const TextStyle(
+                          color: AppColors.ink,
+                          fontFamily: 'Consolas',
+                        ),
+                        decoration: _dec(S.of(context).valueExample),
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Retirer',
-                    onPressed: () => setState(() {
-                      slot.choices.removeAt(c).dispose();
-                      if (slot.defaultIndex >= slot.choices.length) {
-                        slot.defaultIndex = slot.choices.isEmpty ? 0 : slot.choices.length - 1;
-                      }
-                    }),
-                    icon: const Icon(Icons.close, size: 16, color: AppColors.muted),
-                  ),
-                ],
+                    IconButton(
+                      tooltip: S.of(context).remove,
+                      onPressed: () => setState(() {
+                        slot.choices.removeAt(c).dispose();
+                        if (slot.defaultIndex >= slot.choices.length) {
+                          slot.defaultIndex = slot.choices.isEmpty
+                              ? 0
+                              : slot.choices.length - 1;
+                        }
+                      }),
+                      icon: const Icon(
+                        Icons.close,
+                        size: 16,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () =>
+                    setState(() => slot.choices.add(_ChoiceDraft())),
+                icon: const Icon(Icons.add, size: 16, color: AppColors.accent),
+                label: Text(
+                  S.of(context).option,
+                  style: const TextStyle(color: AppColors.accent),
+                ),
               ),
             ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => setState(() => slot.choices.add(_ChoiceDraft())),
-              icon: const Icon(Icons.add, size: 16, color: AppColors.accent),
-              label: const Text('Option', style: TextStyle(color: AppColors.accent)),
-            ),
-          ),
-        ],
+          ],
         ),
       ),
     );
@@ -702,19 +790,22 @@ class _EditorDialogState extends State<EditorDialog> {
           children: [
             Expanded(
               child: Text(
-                'Réponses prédéfinies (saisie du script)',
+                S.of(context).presetReplies,
                 style: AppText.outfit(color: AppColors.muted, fontSize: 13),
               ),
             ),
             TextButton.icon(
               onPressed: () => setState(() => _presets.add(_PresetDraft())),
               icon: const Icon(Icons.add, size: 18, color: AppColors.accent),
-              label: const Text('Ajouter', style: TextStyle(color: AppColors.accent)),
+              label: Text(
+                S.of(context).add,
+                style: const TextStyle(color: AppColors.accent),
+              ),
             ),
           ],
         ),
         Text(
-          'Boutons proposés dans le journal quand le script attend une entrée. Inactif dans un terminal Windows natif.',
+          S.of(context).presetHelp,
           style: AppText.outfit(color: AppColors.muted, fontSize: 12),
         ),
         const SizedBox(height: 8),
@@ -727,20 +818,28 @@ class _EditorDialogState extends State<EditorDialog> {
                   child: TextField(
                     controller: _presets[i].label,
                     style: const TextStyle(color: AppColors.ink),
-                    decoration: _dec('Nom (ex. Oui)'),
+                    decoration: _dec(S.of(context).presetName),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: TextField(
                     controller: _presets[i].value,
-                    style: const TextStyle(color: AppColors.ink, fontFamily: 'Consolas'),
-                    decoration: _dec('Envoyé (ex. y)'),
+                    style: const TextStyle(
+                      color: AppColors.ink,
+                      fontFamily: 'Consolas',
+                    ),
+                    decoration: _dec(S.of(context).presetSent),
                   ),
                 ),
                 IconButton(
-                  onPressed: () => setState(() => _presets.removeAt(i).dispose()),
-                  icon: const Icon(Icons.close, size: 16, color: AppColors.muted),
+                  onPressed: () =>
+                      setState(() => _presets.removeAt(i).dispose()),
+                  icon: const Icon(
+                    Icons.close,
+                    size: 16,
+                    color: AppColors.muted,
+                  ),
                 ),
               ],
             ),
@@ -777,8 +876,8 @@ class _EditorDialogState extends State<EditorDialog> {
 
 class _ChoiceDraft {
   _ChoiceDraft({String label = '', String value = ''})
-      : label = TextEditingController(text: label),
-        value = TextEditingController(text: value);
+    : label = TextEditingController(text: label),
+      value = TextEditingController(text: value);
 
   final TextEditingController label;
   final TextEditingController value;
@@ -849,8 +948,8 @@ class _SlotDraft {
 
 class _PresetDraft {
   _PresetDraft({String label = '', String value = ''})
-      : label = TextEditingController(text: label),
-        value = TextEditingController(text: value);
+    : label = TextEditingController(text: label),
+      value = TextEditingController(text: value);
 
   factory _PresetDraft.fromPreset(StdinPreset preset) {
     return _PresetDraft(label: preset.label, value: preset.value);

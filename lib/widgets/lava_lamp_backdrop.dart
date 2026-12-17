@@ -54,7 +54,8 @@ class _LavaPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final paint = Paint()..maskFilter = const MaskFilter.blur(BlurStyle.normal, 34);
+    final paint = Paint()
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 34);
     final w = size.width;
     final h = size.height;
     final r = size.shortestSide;

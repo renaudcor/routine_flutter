@@ -80,12 +80,16 @@ class _CalendarTaskCardState extends State<CalendarTaskCard>
                       : AppColors.bg.withValues(alpha: 0.72),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: done ? AppColors.accent.withValues(alpha: 0.55) : AppColors.line,
+                    color: done
+                        ? AppColors.accent.withValues(alpha: 0.55)
+                        : AppColors.line,
                   ),
                   boxShadow: done
                       ? [
                           BoxShadow(
-                            color: AppColors.accent.withValues(alpha: 0.18 * (1 - _pop.value.clamp(0, 1))),
+                            color: AppColors.accent.withValues(
+                              alpha: 0.18 * (1 - _pop.value.clamp(0, 1)),
+                            ),
                             blurRadius: 16,
                           ),
                         ]
@@ -113,7 +117,9 @@ class _CalendarTaskCardState extends State<CalendarTaskCard>
                             duration: const Duration(milliseconds: 240),
                             style: AppText.outfit(
                               fontSize: 15,
-                              fontWeight: done ? FontWeight.w500 : FontWeight.w700,
+                              fontWeight: done
+                                  ? FontWeight.w500
+                                  : FontWeight.w700,
                               color: done ? AppColors.muted : AppColors.ink,
                               height: 1.25,
                             ),
@@ -122,7 +128,9 @@ class _CalendarTaskCardState extends State<CalendarTaskCard>
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                decoration: done ? TextDecoration.lineThrough : TextDecoration.none,
+                                decoration: done
+                                    ? TextDecoration.lineThrough
+                                    : TextDecoration.none,
                                 decorationColor: AppColors.accent,
                                 decorationThickness: 2,
                               ),
@@ -186,7 +194,11 @@ class _CheckMark extends StatelessWidget {
       child: done
           ? Transform.scale(
               scale: 0.92 + 0.08 * t,
-              child: const Icon(Icons.check, size: 14, color: AppColors.accentInk),
+              child: const Icon(
+                Icons.check,
+                size: 14,
+                color: AppColors.accentInk,
+              ),
             )
           : null,
     );
@@ -217,5 +229,6 @@ class _BurstPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _BurstPainter oldDelegate) => oldDelegate.progress != progress;
+  bool shouldRepaint(covariant _BurstPainter oldDelegate) =>
+      oldDelegate.progress != progress;
 }

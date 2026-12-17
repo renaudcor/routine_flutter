@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/calendar_task.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
@@ -47,11 +48,11 @@ class _TaskEditorDialogState extends State<TaskEditorDialog> {
     super.dispose();
   }
 
-  String get _unitNoun {
+  String _unitNoun(S t) {
     return switch (_unit) {
-      RecurrenceUnit.day => 'jour(s)',
-      RecurrenceUnit.week => 'semaine(s)',
-      RecurrenceUnit.month => 'mois',
+      RecurrenceUnit.day => t.unitDays,
+      RecurrenceUnit.week => t.unitWeeks,
+      RecurrenceUnit.month => t.unitMonths,
       RecurrenceUnit.none => '',
     };
   }
@@ -78,12 +79,13 @@ class _TaskEditorDialogState extends State<TaskEditorDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final t = S.of(context);
     final dateLabel =
         '${widget.date.day.toString().padLeft(2, '0')}/${widget.date.month.toString().padLeft(2, '0')}/${widget.date.year}';
     return AlertDialog(
       backgroundColor: AppColors.card,
       title: Text(
-        widget.existing == null ? 'Nouvelle tâche' : 'Modifier la tâche',
+        widget.existing == null ? t.newTask : t.editTask,
         style: AppText.display(color: AppColors.ink),
       ),
       content: SizedBox(
@@ -103,7 +105,7 @@ class _TaskEditorDialogState extends State<TaskEditorDialog> {
                 autofocus: true,
                 style: const TextStyle(color: AppColors.ink),
                 decoration: InputDecoration(
-                  hintText: 'Titre de la tâche',
+                  hintText: t.taskTitleHint,
                   hintStyle: const TextStyle(color: AppColors.muted),
                   filled: true,
                   fillColor: AppColors.bg,
@@ -123,7 +125,7 @@ class _TaskEditorDialogState extends State<TaskEditorDialog> {
                 maxLines: 4,
                 style: const TextStyle(color: AppColors.ink),
                 decoration: InputDecoration(
-                  hintText: 'Description visible dans l’agenda',
+                  hintText: t.taskDescHint,
                   hintStyle: const TextStyle(color: AppColors.muted),
                   filled: true,
                   fillColor: AppColors.bg,
@@ -136,34 +138,50 @@ class _TaskEditorDialogState extends State<TaskEditorDialog> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Demi-journée',
-              style: AppText.outfit(fontSize: 12, color: AppColors.muted, letterSpacing: 0.6),
+              t.halfDay,
+              style: AppText.outfit(
+                fontSize: 12,
+                color: AppColors.muted,
+                letterSpacing: 0.6,
+              ),
             ),
             const SizedBox(height: 8),
             SegmentedButton<DaySlot>(
-              segments: const [
-                ButtonSegment(value: DaySlot.morning, label: Text('Matin'), icon: Icon(Icons.wb_sunny_outlined)),
+              segments: [
+                ButtonSegment(
+                  value: DaySlot.morning,
+                  label: Text(t.morning),
+                  icon: const Icon(Icons.wb_sunny_outlined),
+                ),
                 ButtonSegment(
                   value: DaySlot.afternoon,
-                  label: Text('Après-midi'),
-                  icon: Icon(Icons.wb_twilight_outlined),
+                  label: Text(t.afternoon),
+                  icon: const Icon(Icons.wb_twilight_outlined),
                 ),
               ],
               selected: {_slot},
               onSelectionChanged: (v) => setState(() => _slot = v.first),
               style: ButtonStyle(
                 foregroundColor: WidgetStateProperty.resolveWith(
-                  (s) => s.contains(WidgetState.selected) ? AppColors.accentInk : AppColors.ink,
+                  (s) => s.contains(WidgetState.selected)
+                      ? AppColors.accentInk
+                      : AppColors.ink,
                 ),
                 backgroundColor: WidgetStateProperty.resolveWith(
-                  (s) => s.contains(WidgetState.selected) ? AppColors.accent : AppColors.bg,
+                  (s) => s.contains(WidgetState.selected)
+                      ? AppColors.accent
+                      : AppColors.bg,
                 ),
               ),
             ),
             const SizedBox(height: 16),
             Text(
-              'Récurrence',
-              style: AppText.outfit(fontSize: 12, color: AppColors.muted, letterSpacing: 0.6),
+              t.recurrence,
+              style: AppText.outfit(
+                fontSize: 12,
+                color: AppColors.muted,
+                letterSpacing: 0.6,
+              ),
             ),
             const SizedBox(height: 8),
             Container(
@@ -179,11 +197,23 @@ class _TaskEditorDialogState extends State<TaskEditorDialog> {
                   isExpanded: true,
                   dropdownColor: AppColors.card,
                   style: const TextStyle(color: AppColors.ink),
-                  items: const [
-                    DropdownMenuItem(value: RecurrenceUnit.none, child: Text('Une seule fois')),
-                    DropdownMenuItem(value: RecurrenceUnit.day, child: Text('Tous les N jours')),
-                    DropdownMenuItem(value: RecurrenceUnit.week, child: Text('Toutes les N semaines')),
-                    DropdownMenuItem(value: RecurrenceUnit.month, child: Text('Tous les N mois')),
+                  items: [
+                    DropdownMenuItem(
+                      value: RecurrenceUnit.none,
+                      child: Text(t.once),
+                    ),
+                    DropdownMenuItem(
+                      value: RecurrenceUnit.day,
+                      child: Text(t.everyNDays),
+                    ),
+                    DropdownMenuItem(
+                      value: RecurrenceUnit.week,
+                      child: Text(t.everyNWeeks),
+                    ),
+                    DropdownMenuItem(
+                      value: RecurrenceUnit.month,
+                      child: Text(t.everyNMonths),
+                    ),
                   ],
                   onChanged: (v) {
                     if (v == null) return;
@@ -200,7 +230,7 @@ class _TaskEditorDialogState extends State<TaskEditorDialog> {
                   keyboardType: TextInputType.number,
                   style: const TextStyle(color: AppColors.ink),
                   decoration: InputDecoration(
-                    labelText: 'Intervalle (tous les … $_unitNoun)',
+                    labelText: t.intervalEvery(_unitNoun(t)),
                     labelStyle: const TextStyle(color: AppColors.muted),
                     filled: true,
                     fillColor: AppColors.bg,
@@ -219,11 +249,14 @@ class _TaskEditorDialogState extends State<TaskEditorDialog> {
         if (widget.existing != null)
           TextButton(
             onPressed: () => _submit(delete: true),
-            child: const Text('Supprimer', style: TextStyle(color: AppColors.danger)),
+            child: Text(
+              t.delete,
+              style: const TextStyle(color: AppColors.danger),
+            ),
           ),
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Annuler', style: TextStyle(color: AppColors.ink)),
+          child: Text(t.cancel, style: const TextStyle(color: AppColors.ink)),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -231,7 +264,7 @@ class _TaskEditorDialogState extends State<TaskEditorDialog> {
             foregroundColor: AppColors.accentInk,
           ),
           onPressed: _submit,
-          child: const Text('Enregistrer'),
+          child: Text(t.save),
         ),
       ],
     );

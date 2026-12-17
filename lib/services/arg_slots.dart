@@ -27,8 +27,12 @@ class ArgSlots {
           defaultIndex: slot.defaultIndex < 0 ? 0 : slot.defaultIndex,
           choices: [
             for (final choice in slot.choices)
-              if (choice.label.trim().isNotEmpty || choice.value.trim().isNotEmpty)
-                ArgChoice(label: choice.label.trim(), value: choice.value.trim()),
+              if (choice.label.trim().isNotEmpty ||
+                  choice.value.trim().isNotEmpty)
+                ArgChoice(
+                  label: choice.label.trim(),
+                  value: choice.value.trim(),
+                ),
           ],
         ),
     ];

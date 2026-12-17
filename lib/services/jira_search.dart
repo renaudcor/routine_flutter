@@ -1,3 +1,4 @@
+import '../l10n/app_strings.dart';
 import '../models/jira_models.dart';
 
 /// Tickets ouverts assignés à l’utilisateur connecté.
@@ -35,7 +36,7 @@ const jiraApiTokenUrl =
 String normalizeJiraBaseUrl(String raw) {
   var url = raw.trim();
   if (url.isEmpty) {
-    throw StateError('L’URL Jira est obligatoire.');
+    throw StateError(S.active.jiraUrlRequired);
   }
   if (!url.startsWith('http://') && !url.startsWith('https://')) {
     url = 'https://$url';
@@ -178,7 +179,7 @@ JiraIssueDetail parseJiraIssueDetail(Map<String, dynamic> json) {
   final worklogs = [
     for (final item in (worklog['worklogs'] as List? ?? []).reversed)
       if (item is Map) parseJiraWorklog(Map<String, dynamic>.from(item)),
-  ].take(8).toList();
+  ].take(20).toList();
   final comments = [
     for (final item in (comment['comments'] as List? ?? []).reversed)
       if (item is Map) parseJiraComment(Map<String, dynamic>.from(item)),
@@ -189,6 +190,21 @@ JiraIssueDetail parseJiraIssueDetail(Map<String, dynamic> json) {
     originalEstimate: tracking['originalEstimate'] as String? ?? '',
     remainingEstimate: tracking['remainingEstimate'] as String? ?? '',
     timeSpent: tracking['timeSpent'] as String? ?? '',
+    originalEstimateSeconds: jiraTrackingSeconds(
+      tracking,
+      'originalEstimateSeconds',
+      tracking['originalEstimate'] as String? ?? '',
+    ),
+    remainingEstimateSeconds: jiraTrackingSeconds(
+      tracking,
+      'remainingEstimateSeconds',
+      tracking['remainingEstimate'] as String? ?? '',
+    ),
+    timeSpentSeconds: jiraTrackingSeconds(
+      tracking,
+      'timeSpentSeconds',
+      tracking['timeSpent'] as String? ?? '',
+    ),
     assignee: _map(fields['assignee'])['displayName'] as String? ?? '',
     reporter: _map(fields['reporter'])['displayName'] as String? ?? '',
     labels: labels,
@@ -202,6 +218,7 @@ JiraIssueDetail parseJiraIssueDetail(Map<String, dynamic> json) {
 
 JiraWorklog parseJiraWorklog(Map<String, dynamic> json) {
   return JiraWorklog(
+    id: '${json['id'] ?? ''}',
     author: _map(json['author'])['displayName'] as String? ?? '',
     timeSpent: json['timeSpent'] as String? ?? '',
     started: json['started'] as String? ?? '',
@@ -251,7 +268,57 @@ String normalizeJiraDuration(String raw) {
   );
 }
 
-bool isJiraDuration(String raw) => _jiraDuration.hasMatch(normalizeJiraDuration(raw));
+bool isJiraDuration(String raw) =>
+    _jiraDuration.hasMatch(normalizeJiraDuration(raw));
+
+int jiraTrackingSeconds(
+  Map<String, dynamic> tracking,
+  String secondsKey,
+  String label,
+) {
+  final raw = tracking[secondsKey];
+  if (raw is num) return raw.toInt();
+  return jiraDurationToSeconds(label);
+}
+
+/// Jira Cloud: 1d = 8h, 1w = 5d.
+int jiraDurationToSeconds(String raw) {
+  final text = normalizeJiraDuration(raw);
+  if (text.isEmpty) return 0;
+  var total = 0;
+  for (final match in RegExp(
+    r'(\d+(?:[.,]\d+)?)\s*([wdhm])',
+    caseSensitive: false,
+  ).allMatches(text)) {
+    final amount = double.parse(match.group(1)!.replaceAll(',', '.'));
+    total += switch (match.group(2)!.toLowerCase()) {
+      'w' => (amount * 5 * 8 * 3600).round(),
+      'd' => (amount * 8 * 3600).round(),
+      'h' => (amount * 3600).round(),
+      'm' => (amount * 60).round(),
+      _ => 0,
+    };
+  }
+  return total;
+}
+
+String formatJiraSeconds(int seconds) {
+  if (seconds <= 0) return '0m';
+  final weeks = seconds ~/ (5 * 8 * 3600);
+  var rest = seconds % (5 * 8 * 3600);
+  final days = rest ~/ (8 * 3600);
+  rest %= 8 * 3600;
+  final hours = rest ~/ 3600;
+  rest %= 3600;
+  final minutes = (rest / 60).round();
+  final parts = <String>[
+    if (weeks > 0) '${weeks}w',
+    if (days > 0) '${days}d',
+    if (hours > 0) '${hours}h',
+    if (minutes > 0) '${minutes}m',
+  ];
+  return parts.isEmpty ? '0m' : parts.join(' ');
+}
 
 Map<String, dynamic> plainTextToAdf(String text) {
   return {
@@ -287,12 +354,13 @@ String formatJiraDate(String raw) {
 }
 
 String jiraHttpErrorMessage(int statusCode) {
+  final t = S.active;
   return switch (statusCode) {
-    400 => 'Jira refuse ce déplacement (champs obligatoires ou workflow).',
-    401 || 403 => 'Identifiants refusés. Vérifie l’e-mail et le jeton API.',
-    404 => 'Élément Jira introuvable. Vérifie l’URL ou le board.',
-    429 => 'Jira a limité les appels. Réessaie dans un moment.',
-    _ => 'Jira a répondu $statusCode.',
+    400 => t.jiraBadMove,
+    401 || 403 => t.jiraBadAuth,
+    404 => t.jiraNotFound,
+    429 => t.jiraRateLimit,
+    _ => t.jiraHttp(statusCode),
   };
 }
 

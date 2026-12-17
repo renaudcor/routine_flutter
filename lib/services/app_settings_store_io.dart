@@ -12,7 +12,8 @@ class AppSettingsStore extends ChangeNotifier {
   final File file;
   AppSettings current = const AppSettings();
 
-  static AppSettingsStore create() => AppSettingsStore(AppDataPaths.settingsFile());
+  static AppSettingsStore create() =>
+      AppSettingsStore(AppDataPaths.settingsFile());
 
   Future<void> load() async {
     if (await file.exists()) {

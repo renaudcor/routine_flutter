@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 
+import 'l10n/app_strings.dart';
 import 'screens/app_shell.dart';
 import 'services/app_settings_store.dart';
 import 'services/button_store.dart';
@@ -17,14 +18,16 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final settings = AppSettingsStore.create();
   settings.load();
-  runApp(RoutineApp(
-    store: ButtonStore.create(),
-    sequences: SequenceStore.create(),
-    calendar: CalendarStore.create(),
-    todos: TodoStore.create(),
-    settings: settings,
-    launcher: ProcessLauncher(),
-  ));
+  runApp(
+    RoutineApp(
+      store: ButtonStore.create(),
+      sequences: SequenceStore.create(),
+      calendar: CalendarStore.create(),
+      todos: TodoStore.create(),
+      settings: settings,
+      launcher: ProcessLauncher(),
+    ),
+  );
 }
 
 class RoutineApp extends StatelessWidget {
@@ -47,60 +50,77 @@ class RoutineApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Routine',
-      debugShowCheckedModeBanner: false,
-      locale: const Locale('fr'),
-      supportedLocales: const [Locale('fr'), Locale('en')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        FlutterQuillLocalizations.delegate,
-      ],
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: AppColors.bg,
-        fontFamily: 'Segoe UI',
-        colorScheme: const ColorScheme.dark(
-          primary: AppColors.accent,
-          onPrimary: AppColors.accentInk,
-          surface: AppColors.card,
-        ),
-        useMaterial3: true,
-      ),
-      home: ColoredBox(
-        color: AppColors.bg,
-        child: Column(
-        children: [
-          if (kIsWeb)
-            Material(
-              color: const Color(0xFF2A2418),
-              child: SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: Text(
-                    'Preview web — l’UI se modifie ici. Les vrais lancements restent dans routine.exe.',
-                    style: AppText.outfit(fontSize: 13, color: AppColors.muted),
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) {
+        final strings = S(settings.current.language);
+        S.active = strings;
+        return SScope(
+          strings: strings,
+          child: MaterialApp(
+            title: 'Routine',
+            debugShowCheckedModeBanner: false,
+            locale: Locale(strings.code),
+            supportedLocales: [
+              for (final code in AppLanguage.codes) Locale(code),
+            ],
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+              FlutterQuillLocalizations.delegate,
+            ],
+            theme: ThemeData(
+              brightness: Brightness.dark,
+              scaffoldBackgroundColor: AppColors.bg,
+              fontFamily: 'Segoe UI',
+              colorScheme: const ColorScheme.dark(
+                primary: AppColors.accent,
+                onPrimary: AppColors.accentInk,
+                surface: AppColors.card,
+              ),
+              useMaterial3: true,
+            ),
+            home: ColoredBox(
+              color: AppColors.bg,
+              child: Column(
+                children: [
+                  if (kIsWeb)
+                    Material(
+                      color: const Color(0xFF2A2418),
+                      child: SafeArea(
+                        bottom: false,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          child: Text(
+                            strings.webPreview,
+                            style: AppText.outfit(
+                              fontSize: 13,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    child: AppShell(
+                      store: store,
+                      sequences: sequences,
+                      calendar: calendar,
+                      todos: todos,
+                      settings: settings,
+                      launcher: launcher,
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
-          Expanded(
-            child: AppShell(
-              store: store,
-              sequences: sequences,
-              calendar: calendar,
-              todos: todos,
-              settings: settings,
-              launcher: launcher,
-            ),
           ),
-        ],
-        ),
-      ),
+        );
+      },
     );
   }
 }
-

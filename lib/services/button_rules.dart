@@ -1,5 +1,6 @@
 import 'package:uuid/uuid.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/button_section.dart';
 import '../models/launcher_button.dart';
 import 'arg_slots.dart';
@@ -10,19 +11,20 @@ class ButtonRules {
   static LauncherButton sanitize(LauncherButton input, {String? existingId}) {
     final title = input.title.trim();
     if (title.isEmpty) {
-      throw StateError('Le titre est obligatoire.');
+      throw StateError(S.active.titleRequired);
     }
     final command = input.command.trim();
     if (command.isEmpty) {
-      throw StateError('La commande ou le chemin est obligatoire.');
+      throw StateError(S.active.commandRequired);
     }
     const modes = {'auto', 'exe', 'script', 'shell'};
     const outputs = {'app', 'native'};
     final mode = modes.contains(input.mode) ? input.mode : 'auto';
     final output = outputs.contains(input.output) ? input.output : 'app';
     final color = input.color.trim().isEmpty ? '#c4d35a' : input.color.trim();
-    final sectionId =
-        input.sectionId.trim().isEmpty ? ButtonSection.generalId : input.sectionId.trim();
+    final sectionId = input.sectionId.trim().isEmpty
+        ? ButtonSection.generalId
+        : input.sectionId.trim();
     return LauncherButton(
       id: existingId ?? _uuid.v4(),
       title: title,

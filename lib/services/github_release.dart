@@ -50,7 +50,8 @@ GithubRelease parseGithubRelease(Object? json) {
       if (assetName.isEmpty) assetName = null;
     }
   }
-  final version = AppVersion.tryParse(tag) ??
+  final version =
+      AppVersion.tryParse(tag) ??
       AppVersion.tryParse(name) ??
       (assetName == null ? null : AppVersion.tryParse(assetName));
   return GithubRelease(

@@ -4,19 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 
+import '../l10n/app_strings.dart';
+import '../services/note_table.dart';
 import '../services/notes_rich.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import 'note_table_embed.dart';
 
-const _fontSizes = <(String, String)>[
-  ('12', 'Petit'),
-  ('14', 'Petit +'),
-  ('16', 'Normal'),
-  ('18', 'Moyen'),
-  ('20', 'Grand'),
-  ('24', 'Très grand'),
-  ('32', 'Énorme'),
-];
+const _fontSizeValues = ['12', '14', '16', '18', '20', '24', '32'];
 
 class NoteEditor extends StatefulWidget {
   const NoteEditor({
@@ -41,6 +36,7 @@ class _NoteEditorState extends State<NoteEditor> {
   StreamSubscription<DocChange>? _changes;
   var _lastEmitted = '';
   var _applyingExternal = false;
+  var _tableEditing = false;
 
   @override
   void initState() {
@@ -60,6 +56,8 @@ class _NoteEditorState extends State<NoteEditor> {
   void didUpdateWidget(covariant NoteEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.content != _lastEmitted) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      _tableEditing = false;
       _load(widget.content);
     }
   }
@@ -109,17 +107,23 @@ class _NoteEditorState extends State<NoteEditor> {
     _focus.requestFocus();
   }
 
-  bool get _hasChecklist => _has(Attribute.unchecked) || _has(Attribute.checked);
+  bool get _hasChecklist =>
+      _has(Attribute.unchecked) || _has(Attribute.checked);
 
   void _toggleChecklist() {
     _controller.formatSelection(
-      _hasChecklist ? Attribute.clone(Attribute.unchecked, null) : Attribute.unchecked,
+      _hasChecklist
+          ? Attribute.clone(Attribute.unchecked, null)
+          : Attribute.unchecked,
     );
     _focus.requestFocus();
   }
 
   String _currentSize() {
-    final value = _controller.getSelectionStyle().attributes[Attribute.size.key]?.value;
+    final value = _controller
+        .getSelectionStyle()
+        .attributes[Attribute.size.key]
+        ?.value;
     if (value == null || '$value' == '0') return '16';
     switch ('$value') {
       case 'small':
@@ -153,7 +157,7 @@ class _NoteEditorState extends State<NoteEditor> {
     if (url == null || url.trim().isEmpty || !mounted) return;
     if (_controller.selection.isCollapsed) {
       final index = _controller.selection.baseOffset;
-      _controller.replaceText(index, 0, 'lien', null);
+      _controller.replaceText(index, 0, S.of(context).linkWord, null);
       _controller.updateSelection(
         TextSelection(baseOffset: index, extentOffset: index + 4),
         ChangeSource.local,
@@ -163,13 +167,193 @@ class _NoteEditorState extends State<NoteEditor> {
     _focus.requestFocus();
   }
 
+  KeyEventResult? _onKey(KeyEvent event, Node? node) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return null;
+    if (_tableEditing) {
+      return KeyEventResult.handled;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.backspace ||
+        key == LogicalKeyboardKey.delete) {
+      if (_blocksTableDeletion(key)) {
+        return KeyEventResult.handled;
+      }
+    }
+    if (key == LogicalKeyboardKey.arrowLeft &&
+        _controller.selection.isCollapsed) {
+      final table = noteTableLeafAt(
+        _controller.document,
+        _controller.selection.baseOffset - 1,
+      );
+      if (table != null) {
+        _controller.updateSelection(
+          TextSelection.collapsed(offset: table.documentOffset),
+          ChangeSource.local,
+        );
+        return KeyEventResult.handled;
+      }
+    }
+    if (key == LogicalKeyboardKey.arrowRight &&
+        _controller.selection.isCollapsed) {
+      final table = noteTableLeafAt(
+        _controller.document,
+        _controller.selection.baseOffset,
+      );
+      if (table != null) {
+        _controller.updateSelection(
+          TextSelection.collapsed(offset: table.documentOffset + 1),
+          ChangeSource.local,
+        );
+        return KeyEventResult.handled;
+      }
+    }
+    if (key != LogicalKeyboardKey.tab) return null;
+    if (HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isAltPressed ||
+        HardwareKeyboard.instance.isMetaPressed) {
+      return null;
+    }
+    if (_isListLineStart(node)) return null;
+    if (HardwareKeyboard.instance.isShiftPressed) {
+      _removeTab();
+    } else {
+      _insertTab();
+    }
+    return KeyEventResult.handled;
+  }
+
+  bool _blocksTableDeletion(LogicalKeyboardKey key) {
+    final selection = _controller.selection;
+    if (!selection.isCollapsed) {
+      return noteTableLeafAt(_controller.document, selection.start) != null ||
+          noteTableLeafAt(_controller.document, selection.end - 1) != null;
+    }
+    final offset = selection.baseOffset;
+    if (key == LogicalKeyboardKey.backspace) {
+      return noteTableLeafAt(_controller.document, offset - 1) != null;
+    }
+    return noteTableLeafAt(_controller.document, offset) != null;
+  }
+
+  bool _isListLineStart(Node? node) {
+    if (node is! Line) return false;
+    final parent = node.parent;
+    if (parent is! Block) return false;
+    if (!parent.style.containsKey(Attribute.list.key)) return false;
+    return _controller.selection.isCollapsed &&
+        _controller.selection.baseOffset <= node.documentOffset;
+  }
+
+  void _insertTab() {
+    final selection = _controller.selection;
+    final start = selection.start;
+    final length = (selection.end - start).clamp(0, 1 << 20);
+    final plain = _controller.document.toPlainText();
+    final safeStart = start.clamp(0, plain.length);
+    final lineStart = safeStart == 0
+        ? 0
+        : plain.lastIndexOf('\n', safeStart - 1) + 1;
+    final snippet = noteTabSnippet(plain.substring(lineStart, safeStart));
+    _controller.replaceText(
+      start,
+      length,
+      snippet,
+      TextSelection.collapsed(offset: start + snippet.length),
+    );
+    _focus.requestFocus();
+  }
+
+  void _removeTab() {
+    final selection = _controller.selection;
+    if (!selection.isCollapsed) {
+      _controller.replaceText(
+        selection.start,
+        selection.end - selection.start,
+        '',
+        TextSelection.collapsed(offset: selection.start),
+      );
+      return;
+    }
+    final start = selection.start;
+    final plain = _controller.document.toPlainText();
+    if (start <= 0 || start > plain.length) return;
+    var remove = 0;
+    while (remove < noteTabSize &&
+        start - remove - 1 >= 0 &&
+        plain[start - remove - 1] == noteTabChar) {
+      remove++;
+    }
+    if (remove == 0) return;
+    _controller.replaceText(
+      start - remove,
+      remove,
+      '',
+      TextSelection.collapsed(offset: start - remove),
+    );
+    _focus.requestFocus();
+  }
+
+  Future<void> _insertTable() async {
+    final size = await showDialog<(int, int)>(
+      context: context,
+      builder: (context) => const _TableDialog(),
+    );
+    if (size == null || !mounted) return;
+    final table = NoteTableData.empty(columns: size.$1, rows: size.$2);
+    var index = _controller.selection.baseOffset;
+    if (index < 0) index = 0;
+    final plain = _controller.document.toPlainText();
+    if (index > 0 && index <= plain.length && plain[index - 1] != '\n') {
+      _controller.replaceText(index, 0, '\n', null, ignoreFocus: true);
+      index += 1;
+    }
+    _controller.skipRequestKeyboard = true;
+    _controller.replaceText(
+      index,
+      0,
+      NoteTableEmbed(table.toEmbed()),
+      TextSelection.collapsed(offset: index + 1),
+      ignoreFocus: true,
+    );
+  }
+
+  static HorizontalSpacing _wideIndent(
+    Block block,
+    BuildContext context,
+    int count,
+    LeadingBlockNumberPointWidth numberPoint,
+  ) {
+    final defaults = TextBlockUtils.defaultIndentWidthBuilder(
+      block,
+      context,
+      count,
+      numberPoint,
+    );
+    final indent = block.style.attributes[Attribute.indent.key]?.value;
+    if (indent is! num) return defaults;
+    final extra = (indent.toDouble()) * 24;
+    return HorizontalSpacing(defaults.left + extra, defaults.right);
+  }
+
   DefaultStyles _styles(BuildContext context) {
     const spacing = HorizontalSpacing(0, 0);
     const vSpace = VerticalSpacing(0, 6);
-    final base = AppText.outfit(fontSize: 16, color: AppColors.ink, height: 1.45);
-    return DefaultStyles.getInstance(context).merge(
+    final base = AppText.outfit(
+      fontSize: 16,
+      color: AppColors.ink,
+      height: 1.45,
+    );
+    final defaults = DefaultStyles.getInstance(context);
+    return defaults.merge(
       DefaultStyles(
-        paragraph: DefaultTextBlockStyle(base, spacing, vSpace, VerticalSpacing.zero, null),
+        lists: defaults.lists?.copyWith(indentWidthBuilder: _wideIndent),
+        paragraph: DefaultTextBlockStyle(
+          base,
+          spacing,
+          vSpace,
+          VerticalSpacing.zero,
+          null,
+        ),
         h1: DefaultTextBlockStyle(
           AppText.display(fontSize: 28, color: AppColors.ink, height: 1.2),
           spacing,
@@ -229,6 +413,7 @@ class _NoteEditorState extends State<NoteEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final t = S.of(context);
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
@@ -253,31 +438,31 @@ class _NoteEditorState extends State<NoteEditor> {
                 children: [
                   _Tool(
                     icon: Icons.format_bold,
-                    tooltip: 'Gras (Ctrl+B)',
+                    tooltip: t.bold,
                     active: _has(Attribute.bold),
                     onTap: () => _toggle(Attribute.bold),
                   ),
                   _Tool(
                     icon: Icons.format_italic,
-                    tooltip: 'Italique (Ctrl+I)',
+                    tooltip: t.italic,
                     active: _has(Attribute.italic),
                     onTap: () => _toggle(Attribute.italic),
                   ),
                   _Tool(
                     icon: Icons.format_underlined,
-                    tooltip: 'Souligné',
+                    tooltip: t.underline,
                     active: _has(Attribute.underline),
                     onTap: () => _toggle(Attribute.underline),
                   ),
                   _Tool(
                     icon: Icons.strikethrough_s,
-                    tooltip: 'Barré',
+                    tooltip: t.strike,
                     active: _has(Attribute.strikeThrough),
                     onTap: () => _toggle(Attribute.strikeThrough),
                   ),
                   _Tool(
                     icon: Icons.code,
-                    tooltip: 'Code',
+                    tooltip: t.inlineCode,
                     active: _has(Attribute.inlineCode),
                     onTap: () => _toggle(Attribute.inlineCode),
                   ),
@@ -286,46 +471,51 @@ class _NoteEditorState extends State<NoteEditor> {
                   const _Sep(),
                   _Tool(
                     icon: Icons.title,
-                    tooltip: 'Titre',
+                    tooltip: t.heading,
                     active: _has(Attribute.h1),
                     onTap: () => _toggle(Attribute.h1),
                   ),
                   _Tool(
                     icon: Icons.text_fields,
-                    tooltip: 'Sous-titre',
+                    tooltip: t.subheading,
                     active: _has(Attribute.h2),
                     onTap: () => _toggle(Attribute.h2),
                   ),
                   const _Sep(),
                   _Tool(
                     icon: Icons.format_list_bulleted,
-                    tooltip: 'Liste',
+                    tooltip: t.bulletList,
                     active: _has(Attribute.ul),
                     onTap: () => _toggle(Attribute.ul),
                   ),
                   _Tool(
                     icon: Icons.format_list_numbered,
-                    tooltip: 'Liste numérotée',
+                    tooltip: t.numberedList,
                     active: _has(Attribute.ol),
                     onTap: () => _toggle(Attribute.ol),
                   ),
                   _Tool(
                     icon: Icons.check_box_outlined,
-                    tooltip: 'Case à cocher',
+                    tooltip: t.checkbox,
                     active: _hasChecklist,
                     onTap: _toggleChecklist,
                   ),
                   _Tool(
                     icon: Icons.format_quote,
-                    tooltip: 'Citation',
+                    tooltip: t.quote,
                     active: _has(Attribute.blockQuote),
                     onTap: () => _toggle(Attribute.blockQuote),
                   ),
                   _Tool(
                     icon: Icons.link,
-                    tooltip: 'Lien',
+                    tooltip: t.link,
                     active: _has(Attribute.link),
                     onTap: _link,
+                  ),
+                  _Tool(
+                    icon: Icons.table_chart_outlined,
+                    tooltip: t.table,
+                    onTap: _insertTable,
                   ),
                 ],
               ),
@@ -334,7 +524,11 @@ class _NoteEditorState extends State<NoteEditor> {
               child: Material(
                 color: AppColors.card.withValues(alpha: 0.55),
                 child: DefaultTextStyle(
-                  style: AppText.outfit(fontSize: 16, color: AppColors.ink, height: 1.45),
+                  style: AppText.outfit(
+                    fontSize: 16,
+                    color: AppColors.ink,
+                    height: 1.45,
+                  ),
                   child: QuillEditor.basic(
                     controller: _controller,
                     focusNode: _focus,
@@ -342,11 +536,30 @@ class _NoteEditorState extends State<NoteEditor> {
                     config: QuillEditorConfig(
                       expands: true,
                       padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-                      placeholder: 'Écrivez votre note…',
+                      placeholder: t.writeNote,
                       customStyles: _styles(context),
+                      showCursor: !_tableEditing,
+                      embedBuilders: [
+                        NoteTableEmbedBuilder(
+                          editorFocus: _focus,
+                          onEditingChanged: (editing) {
+                            if (!mounted) return;
+                            _controller.readOnly = editing;
+                            if (editing) {
+                              _focus.unfocus();
+                            }
+                            if (_tableEditing == editing) return;
+                            setState(() => _tableEditing = editing);
+                          },
+                        ),
+                      ],
+                      // ignore: experimental_member_use
+                      onKeyPressed: _onKey,
                       textSelectionThemeData: TextSelectionThemeData(
                         cursorColor: AppColors.accent,
-                        selectionColor: AppColors.accent.withValues(alpha: 0.28),
+                        selectionColor: AppColors.accent.withValues(
+                          alpha: 0.28,
+                        ),
                       ),
                     ),
                   ),
@@ -368,20 +581,32 @@ class _SizeMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = S.of(context);
+    final labels = [
+      t.sizeSmall,
+      t.sizeSmallPlus,
+      t.sizeNormal,
+      t.sizeMedium,
+      t.sizeLarge,
+      t.sizeHuge,
+      t.sizeGiant,
+    ];
     return PopupMenuButton<String>(
-      tooltip: 'Taille du texte',
+      tooltip: t.textSize,
       color: AppColors.card,
       initialValue: value,
       onSelected: onSelected,
       itemBuilder: (_) => [
-        for (final entry in _fontSizes)
+        for (var i = 0; i < _fontSizeValues.length; i++)
           PopupMenuItem(
-            value: entry.$1,
+            value: _fontSizeValues[i],
             child: Text(
-              '${entry.$2} · ${entry.$1}',
+              '${labels[i]} · ${_fontSizeValues[i]}',
               style: AppText.outfit(
                 color: AppColors.ink,
-                fontWeight: entry.$1 == value ? FontWeight.w700 : FontWeight.w400,
+                fontWeight: _fontSizeValues[i] == value
+                    ? FontWeight.w700
+                    : FontWeight.w400,
               ),
             ),
           ),
@@ -393,7 +618,10 @@ class _SizeMenu extends StatelessWidget {
           children: [
             const Icon(Icons.format_size, size: 20, color: AppColors.ink),
             const SizedBox(width: 4),
-            Text(value, style: AppText.outfit(fontSize: 12, color: AppColors.muted)),
+            Text(
+              value,
+              style: AppText.outfit(fontSize: 12, color: AppColors.muted),
+            ),
           ],
         ),
       ),
@@ -444,6 +672,92 @@ class _Sep extends StatelessWidget {
   }
 }
 
+class _TableDialog extends StatefulWidget {
+  const _TableDialog();
+
+  @override
+  State<_TableDialog> createState() => _TableDialogState();
+}
+
+class _TableDialogState extends State<_TableDialog> {
+  var _columns = 3;
+  var _rows = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = S.of(context);
+    return AlertDialog(
+      backgroundColor: AppColors.card,
+      title: Text(
+        t.insertTable,
+        style: AppText.outfit(
+          color: AppColors.ink,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _stepper(
+            label: t.columns,
+            value: _columns,
+            onChanged: (value) => setState(() => _columns = value.clamp(1, 12)),
+          ),
+          const SizedBox(height: 12),
+          _stepper(
+            label: t.rows,
+            value: _rows,
+            onChanged: (value) => setState(() => _rows = value.clamp(1, 30)),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(t.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, (_columns, _rows)),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.accent,
+            foregroundColor: AppColors.accentInk,
+          ),
+          child: Text(t.insert),
+        ),
+      ],
+    );
+  }
+
+  Widget _stepper({
+    required String label,
+    required int value,
+    required ValueChanged<int> onChanged,
+  }) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(label, style: AppText.outfit(color: AppColors.ink)),
+        ),
+        IconButton(
+          onPressed: () => onChanged(value - 1),
+          icon: const Icon(Icons.remove, color: AppColors.ink),
+        ),
+        Text(
+          '$value',
+          style: AppText.outfit(
+            color: AppColors.ink,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        IconButton(
+          onPressed: () => onChanged(value + 1),
+          icon: const Icon(Icons.add, color: AppColors.ink),
+        ),
+      ],
+    );
+  }
+}
+
 class _LinkDialog extends StatefulWidget {
   const _LinkDialog({required this.initialText});
 
@@ -460,7 +774,9 @@ class _LinkDialogState extends State<_LinkDialog> {
   void initState() {
     super.initState();
     _url = TextEditingController(
-      text: widget.initialText.startsWith('http') ? widget.initialText : 'https://',
+      text: widget.initialText.startsWith('http')
+          ? widget.initialText
+          : 'https://',
     );
   }
 
@@ -472,9 +788,16 @@ class _LinkDialogState extends State<_LinkDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final t = S.of(context);
     return AlertDialog(
       backgroundColor: AppColors.card,
-      title: Text('Lien', style: AppText.outfit(color: AppColors.ink, fontWeight: FontWeight.w600)),
+      title: Text(
+        t.link,
+        style: AppText.outfit(
+          color: AppColors.ink,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
       content: TextField(
         controller: _url,
         autofocus: true,
@@ -494,7 +817,7 @@ class _LinkDialogState extends State<_LinkDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Annuler'),
+          child: Text(t.cancel),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _url.text),
@@ -502,7 +825,7 @@ class _LinkDialogState extends State<_LinkDialog> {
             backgroundColor: AppColors.accent,
             foregroundColor: AppColors.accentInk,
           ),
-          child: const Text('Insérer'),
+          child: Text(t.insert),
         ),
       ],
     );

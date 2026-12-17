@@ -35,11 +35,7 @@ class AppText {
     );
   }
 
-  static TextStyle mono({
-    double fontSize = 12,
-    Color? color,
-    double? height,
-  }) {
+  static TextStyle mono({double fontSize = 12, Color? color, double? height}) {
     return TextStyle(
       fontFamily: 'Consolas',
       fontSize: fontSize,

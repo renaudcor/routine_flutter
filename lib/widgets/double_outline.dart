@@ -46,11 +46,7 @@ class DoubleOutline extends StatelessWidget {
 }
 
 class DoubleOutlineFocus extends StatefulWidget {
-  const DoubleOutlineFocus({
-    super.key,
-    required this.child,
-    this.radius = 16,
-  });
+  const DoubleOutlineFocus({super.key, required this.child, this.radius = 16});
 
   final Widget child;
   final double radius;
@@ -77,11 +73,7 @@ class _DoubleOutlineFocusState extends State<DoubleOutlineFocus> {
 }
 
 class DoubleOutlineHover extends StatefulWidget {
-  const DoubleOutlineHover({
-    super.key,
-    required this.child,
-    this.radius = 999,
-  });
+  const DoubleOutlineHover({super.key, required this.child, this.radius = 999});
 
   final Widget child;
   final double radius;

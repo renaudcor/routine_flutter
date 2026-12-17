@@ -1,24 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/calendar_task.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
-
-const _weekdays = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-const _months = [
-  'janvier',
-  'février',
-  'mars',
-  'avril',
-  'mai',
-  'juin',
-  'juillet',
-  'août',
-  'septembre',
-  'octobre',
-  'novembre',
-  'décembre',
-];
 
 Future<DateTime?> showJournalDatePicker({
   required BuildContext context,
@@ -92,6 +77,7 @@ class _JournalDatePickerDialogState extends State<JournalDatePickerDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final t = S.of(context);
     final today = dateOnly(DateTime.now());
     final leading = _monthStart.weekday - 1;
     final dayCount = _monthEnd.day;
@@ -112,12 +98,12 @@ class _JournalDatePickerDialogState extends State<JournalDatePickerDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'Journal du jour',
+                t.journalToday,
                 style: AppText.display(fontSize: 22, color: AppColors.ink),
               ),
               const SizedBox(height: 6),
               Text(
-                'Les jours surlignés ont déjà une note.',
+                t.highlightedDays,
                 textAlign: TextAlign.center,
                 style: AppText.outfit(fontSize: 12, color: AppColors.muted),
               ),
@@ -125,7 +111,7 @@ class _JournalDatePickerDialogState extends State<JournalDatePickerDialog> {
               Row(
                 children: [
                   IconButton(
-                    tooltip: 'Mois précédent',
+                    tooltip: t.prevMonth,
                     onPressed: _canGoPrev ? () => _shiftMonth(-1) : null,
                     icon: Icon(
                       Icons.chevron_left,
@@ -136,7 +122,7 @@ class _JournalDatePickerDialogState extends State<JournalDatePickerDialog> {
                   ),
                   Expanded(
                     child: Text(
-                      '${_months[_visibleMonth.month - 1]} ${_visibleMonth.year}',
+                      '${t.months[_visibleMonth.month - 1]} ${_visibleMonth.year}',
                       textAlign: TextAlign.center,
                       style: AppText.outfit(
                         fontSize: 15,
@@ -146,7 +132,7 @@ class _JournalDatePickerDialogState extends State<JournalDatePickerDialog> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Mois suivant',
+                    tooltip: t.nextMonth,
                     onPressed: _canGoNext ? () => _shiftMonth(1) : null,
                     icon: Icon(
                       Icons.chevron_right,
@@ -160,7 +146,7 @@ class _JournalDatePickerDialogState extends State<JournalDatePickerDialog> {
               const SizedBox(height: 4),
               Row(
                 children: [
-                  for (final label in _weekdays)
+                  for (final label in t.dayInitials)
                     Expanded(
                       child: Text(
                         label,
@@ -188,11 +174,11 @@ class _JournalDatePickerDialogState extends State<JournalDatePickerDialog> {
                   ),
                 ),
               const SizedBox(height: 8),
-              const Row(
+              Row(
                 children: [
-                  _LegendDot(filled: true, label: 'Note écrite'),
-                  SizedBox(width: 14),
-                  _LegendDot(label: 'Aujourd’hui'),
+                  _LegendDot(filled: true, label: t.noteWritten),
+                  const SizedBox(width: 14),
+                  _LegendDot(label: t.today),
                 ],
               ),
               const SizedBox(height: 12),
@@ -201,9 +187,9 @@ class _JournalDatePickerDialogState extends State<JournalDatePickerDialog> {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text(
-                      'Annuler',
-                      style: TextStyle(color: AppColors.ink),
+                    child: Text(
+                      t.cancel,
+                      style: const TextStyle(color: AppColors.ink),
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -214,7 +200,7 @@ class _JournalDatePickerDialogState extends State<JournalDatePickerDialog> {
                       foregroundColor: AppColors.accentInk,
                       shape: const StadiumBorder(),
                     ),
-                    child: const Text('Ouvrir'),
+                    child: Text(t.open),
                   ),
                 ],
               ),

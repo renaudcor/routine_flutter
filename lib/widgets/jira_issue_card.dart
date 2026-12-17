@@ -18,7 +18,7 @@ class JiraIssueCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: Container(
-          width: 240,
+          width: double.infinity,
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
           decoration: BoxDecoration(
             color: AppColors.bg.withValues(alpha: 0.78),

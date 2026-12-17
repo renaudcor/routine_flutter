@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/action_sequence.dart';
 import '../models/launcher_button.dart';
 import 'arg_slots.dart';
@@ -17,7 +18,7 @@ class ProcessLauncher extends ChangeNotifier {
   bool _cancelled = false;
 
   String? currentRunId;
-  String consoleTitle = 'En attente';
+  String consoleTitle = '';
   bool running = false;
   bool canSendInput = false;
   bool stdinUnavailableNative = false;
@@ -43,18 +44,21 @@ class ProcessLauncher extends ChangeNotifier {
     final extra = extraArgs.trim().isEmpty ? '' : ' $extraArgs';
     if (resetLog) lines.clear();
     if (resetLog) {
-      lines.add(const LogLine(
-        stream: 'system',
-        text:
-            '[preview web] Les processus ne sont lancés que dans l’app Windows.\n',
-      ));
+      lines.add(
+        const LogLine(
+          stream: 'system',
+          text: '[preview web] Les processus ne sont lancés que dans l’app Windows.\n',
+        ),
+      );
     }
-    lines.add(LogLine(
-      stream: 'stdout',
-      text: button.usesNativeTerminal
-          ? 'Simulation terminal Windows : ${button.command}$extra\n'
-          : 'Simulation : ${button.command}$extra\n',
-    ));
+    lines.add(
+      LogLine(
+        stream: 'stdout',
+        text: button.usesNativeTerminal
+            ? 'Simulation terminal Windows : ${button.command}$extra\n'
+            : 'Simulation : ${button.command}$extra\n',
+      ),
+    );
     notifyListeners();
 
     final waiting = Completer<int?>();
@@ -79,10 +83,12 @@ class ProcessLauncher extends ChangeNotifier {
     running = true;
     lines
       ..clear()
-      ..add(const LogLine(
-        stream: 'system',
-        text: '[preview web] Séquence simulée (toujours code 0).\n',
-      ));
+      ..add(
+        const LogLine(
+          stream: 'system',
+          text: '[preview web] Séquence simulée (toujours code 0).\n',
+        ),
+      );
     notifyListeners();
 
     int? previousCode;
@@ -91,10 +97,12 @@ class ProcessLauncher extends ChangeNotifier {
       if (_cancelled) break;
       final step = sequence.steps[i];
       if (i > 0 && !step.matches(previousCode)) {
-        lines.add(LogLine(
-          stream: 'system',
-          text: '\n— étape ${i + 1} ignorée (${step.whenLabel})\n',
-        ));
+        lines.add(
+          LogLine(
+            stream: 'system',
+            text: '\n— étape ${i + 1} ignorée (${step.whenLabel})\n',
+          ),
+        );
         notifyListeners();
         continue;
       }
@@ -103,10 +111,12 @@ class ProcessLauncher extends ChangeNotifier {
         previousCode = 1;
         continue;
       }
-      lines.add(LogLine(
-        stream: 'system',
-        text: '\n— étape ${i + 1} : ${button.title}\n',
-      ));
+      lines.add(
+        LogLine(
+          stream: 'system',
+          text: '\n— étape ${i + 1} : ${button.title}\n',
+        ),
+      );
       notifyListeners();
       previousCode = await launch(
         button,
@@ -129,7 +139,7 @@ class ProcessLauncher extends ChangeNotifier {
   }
 
   Future<void> revealInExplorer(LauncherButton button) async {
-    throw StateError('L’explorateur n’est disponible que dans routine.exe.');
+    throw StateError(S.active.explorerDesktopOnly);
   }
 
   Future<void> stop() async {

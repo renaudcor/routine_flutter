@@ -9,7 +9,15 @@ Future<String?> pickAndStoreIcon({
 }) async {
   final result = await FilePicker.platform.pickFiles(
     type: FileType.custom,
-    allowedExtensions: const ['png', 'jpg', 'jpeg', 'ico', 'webp', 'gif', 'bmp'],
+    allowedExtensions: const [
+      'png',
+      'jpg',
+      'jpeg',
+      'ico',
+      'webp',
+      'gif',
+      'bmp',
+    ],
   );
   final path = result?.files.single.path;
   if (path == null) return null;

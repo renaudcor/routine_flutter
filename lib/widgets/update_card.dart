@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_strings.dart';
 import '../services/app_updater.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
@@ -50,9 +51,9 @@ class _UpdateCardState extends State<UpdateCard> {
         _current = result.current.toString();
         _busy = false;
         if (result.available) {
-          _status = 'Version ${result.latest.label} disponible.';
+          _status = S.of(context).versionAvailable(result.latest.label);
         } else {
-          _status = 'Vous êtes à jour (${result.current}).';
+          _status = S.of(context).upToDate('${result.current}');
         }
       });
     } catch (e) {
@@ -70,35 +71,46 @@ class _UpdateCardState extends State<UpdateCard> {
     if (AppUpdater.canInstall) {
       final ok = await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          backgroundColor: AppColors.card,
-          title: Text(
-            'Installer ${check.latest.label} ?',
-            style: AppText.outfit(color: AppColors.ink, fontWeight: FontWeight.w600),
-          ),
-          content: Text(
-            'L’application va télécharger le zip GitHub, remplacer les fichiers du dossier d’installation puis redémarrer. Vos données restent dans le dossier utilisateur Windows.',
-            style: AppText.outfit(color: AppColors.muted, height: 1.4),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: AppColors.accentInk,
+        builder: (context) {
+          final t = S.of(context);
+          return AlertDialog(
+            backgroundColor: AppColors.card,
+            title: Text(
+              t.installTitle(check.latest.label),
+              style: AppText.outfit(
+                color: AppColors.ink,
+                fontWeight: FontWeight.w600,
               ),
-              child: const Text('Mettre à jour'),
             ),
-          ],
-        ),
+            content: Text(
+              t.installBody,
+              style: AppText.outfit(color: AppColors.muted, height: 1.4),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(t.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.accent,
+                  foregroundColor: AppColors.accentInk,
+                ),
+                child: Text(t.update),
+              ),
+            ],
+          );
+        },
       );
       if (ok != true || !mounted) return;
     }
     setState(() {
       _busy = true;
       _progress = AppUpdater.canInstall ? 0 : null;
-      _status = AppUpdater.canInstall ? 'Téléchargement…' : 'Ouverture de GitHub…';
+      _status = AppUpdater.canInstall
+          ? 'Téléchargement…'
+          : 'Ouverture de GitHub…';
     });
     try {
       await _updater.install(
@@ -120,6 +132,7 @@ class _UpdateCardState extends State<UpdateCard> {
 
   @override
   Widget build(BuildContext context) {
+    final t = S.of(context);
     final check = _check;
     return Container(
       width: 560,
@@ -133,7 +146,7 @@ class _UpdateCardState extends State<UpdateCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Mise à jour',
+            t.updateTitle,
             style: AppText.outfit(
               fontSize: 16,
               fontWeight: FontWeight.w600,
@@ -142,12 +155,15 @@ class _UpdateCardState extends State<UpdateCard> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Version installée $_current. Les releases GitHub utilisent un tag vX.Y.Z.',
+            t.installedVersion(_current),
             style: AppText.outfit(fontSize: 13, color: AppColors.muted),
           ),
           if (_status != null) ...[
             const SizedBox(height: 10),
-            Text(_status!, style: AppText.outfit(fontSize: 13, color: AppColors.ink)),
+            Text(
+              _status!,
+              style: AppText.outfit(fontSize: 13, color: AppColors.ink),
+            ),
           ],
           if (check != null && check.available && !AppUpdater.canInstall) ...[
             const SizedBox(height: 8),
@@ -176,7 +192,9 @@ class _UpdateCardState extends State<UpdateCard> {
                   foregroundColor: AppColors.accentInk,
                   shape: const StadiumBorder(),
                 ),
-                child: Text(_busy && _progress == null ? 'Vérification…' : 'Vérifier'),
+                child: Text(
+                  _busy && _progress == null ? t.checking : t.checkUpdates,
+                ),
               ),
               if (check != null && check.available && AppUpdater.canInstall)
                 OutlinedButton(
@@ -186,7 +204,7 @@ class _UpdateCardState extends State<UpdateCard> {
                     side: const BorderSide(color: AppColors.line),
                     shape: const StadiumBorder(),
                   ),
-                  child: Text('Mettre à jour vers ${check.latest.label}'),
+                  child: Text(t.updateTo(check.latest.label)),
                 ),
             ],
           ),

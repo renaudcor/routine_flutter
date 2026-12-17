@@ -1,10 +1,16 @@
+import '../l10n/app_strings.dart';
 import '../models/app_settings.dart';
 import '../models/calendar_task.dart';
+import '../models/note_binder.dart';
 import '../models/note_entry.dart';
 import 'notes_rules.dart';
 
 class _MemNote {
-  _MemNote({required this.fileName, required this.content, required this.modified});
+  _MemNote({
+    required this.fileName,
+    required this.content,
+    required this.modified,
+  });
 
   String fileName;
   String content;
@@ -16,6 +22,7 @@ class NotesStore {
 
   final String folder;
   static final Map<String, Map<String, _MemNote>> _byFolder = {};
+  static final Map<String, NoteBinder> _binders = {};
 
   static String defaultFolder() => 'notes';
 
@@ -75,7 +82,9 @@ class NotesStore {
     return NoteEntry(
       fileName: fileName,
       path: '$folder/$fileName',
-      title: title.trim().isEmpty ? NotesRules.fileStem(fileName) : title.trim(),
+      title: title.trim().isEmpty
+          ? NotesRules.fileStem(fileName)
+          : title.trim(),
       modified: note.modified,
     );
   }
@@ -83,7 +92,7 @@ class NotesStore {
   Future<String> read(NoteEntry note) async {
     final found = _notes[note.fileName];
     if (found == null) {
-      throw StateError('Le fichier de la note est introuvable.');
+      throw StateError(S.active.noteMissing);
     }
     return NotesRules.bodyWithoutNoteTitle(
       found.content,
@@ -95,7 +104,7 @@ class NotesStore {
   Future<NoteEntry> write(NoteEntry note, String content) async {
     final found = _notes[note.fileName];
     if (found == null) {
-      throw StateError('Le fichier de la note est introuvable.');
+      throw StateError(S.active.noteMissing);
     }
     found.content = content;
     found.modified = DateTime.now();
@@ -105,7 +114,7 @@ class NotesStore {
   Future<NoteEntry> rename(NoteEntry note, String title) async {
     final found = _notes.remove(note.fileName);
     if (found == null) {
-      throw StateError('Le fichier de la note est introuvable.');
+      throw StateError(S.active.noteMissing);
     }
     final fileName = NotesRules.uniqueFileName(
       NotesRules.fileNameFor(title),
@@ -125,6 +134,14 @@ class NotesStore {
 
   Future<void> delete(NoteEntry note) async {
     _notes.remove(note.fileName);
+  }
+
+  Future<NoteBinder> readBinder() async {
+    return _binders[folder] ?? const NoteBinder();
+  }
+
+  Future<void> writeBinder(NoteBinder binder) async {
+    _binders[folder] = binder;
   }
 
   NoteEntry _toEntry(_MemNote note) {

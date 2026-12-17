@@ -43,5 +43,6 @@ class AppVersion implements Comparable<AppVersion> {
   }
 
   @override
-  String toString() => build > 0 ? '$major.$minor.$patch+$build' : '$major.$minor.$patch';
+  String toString() =>
+      build > 0 ? '$major.$minor.$patch+$build' : '$major.$minor.$patch';
 }

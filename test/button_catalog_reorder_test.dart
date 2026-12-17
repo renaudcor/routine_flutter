@@ -4,12 +4,12 @@ import 'package:routine/models/button_section.dart';
 import 'package:routine/models/launcher_button.dart';
 
 LauncherButton _b(String id, int sort) => LauncherButton(
-      id: id,
-      title: id,
-      command: 'echo',
-      sectionId: ButtonSection.generalId,
-      sortIndex: sort,
-    );
+  id: id,
+  title: id,
+  command: 'echo',
+  sectionId: ButtonSection.generalId,
+  sortIndex: sort,
+);
 
 void main() {
   test('insertIndex décale après le départ de l’élément', () {

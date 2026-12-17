@@ -28,7 +28,8 @@ class SpawnResolver {
     ];
     final cmd = RevealPath.unquote(button.command);
     final ext = p.extension(cmd).toLowerCase();
-    final cwd = button.cwd.trim().isNotEmpty && Directory(button.cwd).existsSync()
+    final cwd =
+        button.cwd.trim().isNotEmpty && Directory(button.cwd).existsSync()
         ? button.cwd
         : null;
 
@@ -51,7 +52,11 @@ class SpawnResolver {
     }
 
     if (mode == 'exe') {
-      return SpawnSpec(fileName: cmd, arguments: allArgs, workingDirectory: cwd);
+      return SpawnSpec(
+        fileName: cmd,
+        arguments: allArgs,
+        workingDirectory: cwd,
+      );
     }
 
     if (mode == 'script') {
@@ -130,7 +135,11 @@ class SpawnResolver {
     }
   }
 
-  static SpawnSpec _startAssociated(String path, List<String> args, String? cwd) {
+  static SpawnSpec _startAssociated(
+    String path,
+    List<String> args,
+    String? cwd,
+  ) {
     if (_isUrl(path)) {
       return SpawnSpec(
         fileName: Platform.environment['ComSpec'] ?? 'cmd.exe',

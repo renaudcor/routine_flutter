@@ -15,7 +15,12 @@ void main() {
   });
 
   test('code de sortie exact', () {
-    const step = SequenceStep(id: '1', buttonId: 'a', when: 'exitCode', exitCode: 3);
+    const step = SequenceStep(
+      id: '1',
+      buttonId: 'a',
+      when: 'exitCode',
+      exitCode: 3,
+    );
     expect(step.matches(3), isTrue);
     expect(step.matches(0), isFalse);
   });

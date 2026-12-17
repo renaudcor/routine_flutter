@@ -16,7 +16,11 @@ void main() {
     final list = TodoRules.sanitizeList(
       TodoList(
         items: [
-          TodoItem(id: 'a', title: 'Acheter du pain', created: DateTime(2026, 1, 1)),
+          TodoItem(
+            id: 'a',
+            title: 'Acheter du pain',
+            created: DateTime(2026, 1, 1),
+          ),
           TodoItem(id: 'a', title: 'Doublon', created: DateTime(2026, 1, 2)),
           TodoItem(id: 'b', title: '   ', created: DateTime(2026, 1, 3)),
           TodoItem(id: '', title: 'Appeler', created: DateTime(2026, 1, 4)),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/action_sequence.dart';
 import '../models/button_catalog.dart';
 import '../models/button_section.dart';
@@ -37,7 +38,8 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
+class _HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin {
   ButtonCatalog _catalog = ButtonCatalog();
   List<ActionSequence> _sequences = [];
   String? _error;
@@ -90,27 +92,33 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (button.confirm) {
       final ok = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: AppColors.card,
-          title: Text(
-            'Lancer « ${button.title} » ?',
-            style: AppText.display(color: AppColors.ink),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler', style: TextStyle(color: AppColors.ink)),
+        builder: (ctx) {
+          final t = S.of(ctx);
+          return AlertDialog(
+            backgroundColor: AppColors.card,
+            title: Text(
+              t.launchNamed(button.title),
+              style: AppText.display(color: AppColors.ink),
             ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: AppColors.accentInk,
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(
+                  t.cancel,
+                  style: const TextStyle(color: AppColors.ink),
+                ),
               ),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Lancer'),
-            ),
-          ],
-        ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.accent,
+                  foregroundColor: AppColors.accentInk,
+                ),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(t.launch),
+              ),
+            ],
+          );
+        },
       );
       if (ok != true) return;
     }
@@ -160,24 +168,32 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if (result == 'delete' && existing != null) {
         final ok = await showDialog<bool>(
           context: context,
-          builder: (ctx) => AlertDialog(
-            backgroundColor: AppColors.card,
-            title: Text(
-              'Supprimer ce bouton ?',
-              style: AppText.display(color: AppColors.ink),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Annuler', style: TextStyle(color: AppColors.ink)),
+          builder: (ctx) {
+            final t = S.of(ctx);
+            return AlertDialog(
+              backgroundColor: AppColors.card,
+              title: Text(
+                t.deleteButton,
+                style: AppText.display(color: AppColors.ink),
               ),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Supprimer'),
-              ),
-            ],
-          ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text(
+                    t.cancel,
+                    style: const TextStyle(color: AppColors.ink),
+                  ),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.danger,
+                  ),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(t.delete),
+                ),
+              ],
+            );
+          },
         );
         if (ok != true) return;
         if (!mounted) return;
@@ -207,44 +223,55 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final controller = TextEditingController();
     final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.card,
-        title: Text('Nouvelle section', style: AppText.display(color: AppColors.ink)),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          style: const TextStyle(color: AppColors.ink),
-          decoration: InputDecoration(
-            hintText: 'Nom de la section',
-            hintStyle: const TextStyle(color: AppColors.muted),
-            filled: true,
-            fillColor: AppColors.bg,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.line),
+      builder: (ctx) {
+        final t = S.of(ctx);
+        return AlertDialog(
+          backgroundColor: AppColors.card,
+          title: Text(
+            t.newSection,
+            style: AppText.display(color: AppColors.ink),
+          ),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            style: const TextStyle(color: AppColors.ink),
+            decoration: InputDecoration(
+              hintText: t.sectionNameHint,
+              hintStyle: const TextStyle(color: AppColors.muted),
+              filled: true,
+              fillColor: AppColors.bg,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: AppColors.line),
+              ),
             ),
+            onSubmitted: (v) => Navigator.pop(ctx, v),
           ),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Annuler', style: TextStyle(color: AppColors.ink)),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.accent,
-              foregroundColor: AppColors.accentInk,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(
+                t.cancel,
+                style: const TextStyle(color: AppColors.ink),
+              ),
             ),
-            onPressed: () => Navigator.pop(ctx, controller.text),
-            child: const Text('Créer'),
-          ),
-        ],
-      ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.accent,
+                foregroundColor: AppColors.accentInk,
+              ),
+              onPressed: () => Navigator.pop(ctx, controller.text),
+              child: Text(t.create),
+            ),
+          ],
+        );
+      },
     );
     controller.dispose();
     if (name == null || name.trim().isEmpty || !mounted) return;
-    _catalog.addSection(ButtonSection(id: const Uuid().v4(), title: name.trim()));
+    _catalog.addSection(
+      ButtonSection(id: const Uuid().v4(), title: name.trim()),
+    );
     await _persistCatalog();
   }
 
@@ -252,30 +279,39 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final controller = TextEditingController(text: section.title);
     final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.card,
-        title: Text('Renommer la section', style: AppText.display(color: AppColors.ink)),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          style: const TextStyle(color: AppColors.ink),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Annuler', style: TextStyle(color: AppColors.ink)),
+      builder: (ctx) {
+        final t = S.of(ctx);
+        return AlertDialog(
+          backgroundColor: AppColors.card,
+          title: Text(
+            t.renameSection,
+            style: AppText.display(color: AppColors.ink),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.accent,
-              foregroundColor: AppColors.accentInk,
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            style: const TextStyle(color: AppColors.ink),
+            onSubmitted: (v) => Navigator.pop(ctx, v),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(
+                t.cancel,
+                style: const TextStyle(color: AppColors.ink),
+              ),
             ),
-            onPressed: () => Navigator.pop(ctx, controller.text),
-            child: const Text('Enregistrer'),
-          ),
-        ],
-      ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.accent,
+                foregroundColor: AppColors.accentInk,
+              ),
+              onPressed: () => Navigator.pop(ctx, controller.text),
+              child: Text(t.save),
+            ),
+          ],
+        );
+      },
     );
     controller.dispose();
     if (name == null || name.trim().isEmpty || !mounted) return;
@@ -287,24 +323,30 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (section.id == ButtonSection.generalId) return;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.card,
-        title: Text(
-          'Supprimer « ${section.title} » ? Les boutons iront dans Général.',
-          style: AppText.display(color: AppColors.ink, fontSize: 18),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler', style: TextStyle(color: AppColors.ink)),
+      builder: (ctx) {
+        final t = S.of(ctx);
+        return AlertDialog(
+          backgroundColor: AppColors.card,
+          title: Text(
+            t.deleteSection(section.title),
+            style: AppText.display(color: AppColors.ink, fontSize: 18),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Supprimer'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(
+                t.cancel,
+                style: const TextStyle(color: AppColors.ink),
+              ),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t.delete),
+            ),
+          ],
+        );
+      },
     );
     if (ok != true || !mounted) return;
     _catalog.removeSection(section.id);
@@ -315,27 +357,33 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (sequence.confirm) {
       final ok = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: AppColors.card,
-          title: Text(
-            'Lancer la séquence « ${sequence.title} » ?',
-            style: AppText.display(color: AppColors.ink),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler', style: TextStyle(color: AppColors.ink)),
+        builder: (ctx) {
+          final t = S.of(ctx);
+          return AlertDialog(
+            backgroundColor: AppColors.card,
+            title: Text(
+              t.launchSequence(sequence.title),
+              style: AppText.display(color: AppColors.ink),
             ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: AppColors.accentInk,
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(
+                  t.cancel,
+                  style: const TextStyle(color: AppColors.ink),
+                ),
               ),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Lancer'),
-            ),
-          ],
-        ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.accent,
+                  foregroundColor: AppColors.accentInk,
+                ),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(t.launch),
+              ),
+            ],
+          );
+        },
       );
       if (ok != true) return;
     }
@@ -350,7 +398,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _editSequence(ActionSequence? existing) async {
     final result = await showDialog<Object>(
       context: context,
-      builder: (_) => SequenceEditorDialog(existing: existing, buttons: _catalog.buttons),
+      builder: (_) =>
+          SequenceEditorDialog(existing: existing, buttons: _catalog.buttons),
     );
     if (!mounted || result == null) return;
     try {
@@ -358,24 +407,32 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if (result == 'delete' && existing != null) {
         final ok = await showDialog<bool>(
           context: context,
-          builder: (ctx) => AlertDialog(
-            backgroundColor: AppColors.card,
-            title: Text(
-              'Supprimer cette séquence ?',
-              style: AppText.display(color: AppColors.ink),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Annuler', style: TextStyle(color: AppColors.ink)),
+          builder: (ctx) {
+            final t = S.of(ctx);
+            return AlertDialog(
+              backgroundColor: AppColors.card,
+              title: Text(
+                t.deleteSequence,
+                style: AppText.display(color: AppColors.ink),
               ),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Supprimer'),
-              ),
-            ],
-          ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text(
+                    t.cancel,
+                    style: const TextStyle(color: AppColors.ink),
+                  ),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.danger,
+                  ),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(t.delete),
+                ),
+              ],
+            );
+          },
         );
         if (ok != true) return;
         if (!mounted) return;
@@ -418,7 +475,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           Positioned.fill(
             child: AnimatedBuilder(
               animation: _newButtonGlowT,
-              builder: (context, _) => _GreenCornerGlow(t: _newButtonGlowT.value),
+              builder: (context, _) =>
+                  _GreenCornerGlow(t: _newButtonGlowT.value),
             ),
           ),
           SafeArea(
@@ -456,7 +514,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     onRenameSection: _renameSection,
                     onDeleteSection: _deleteSection,
                     onDropButton: (id, sectionId, index) async {
-                      _catalog.moveButton(id, sectionId: sectionId, toIndex: index);
+                      _catalog.moveButton(
+                        id,
+                        sectionId: sectionId,
+                        toIndex: index,
+                      );
                       await _persistCatalog();
                     },
                   );
@@ -546,6 +608,7 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = S.of(context);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -554,7 +617,7 @@ class _Header extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'LANCEUR LOCAL',
+                t.launcherKicker,
                 style: AppText.outfit(
                   fontSize: 11,
                   letterSpacing: 1.8,
@@ -582,7 +645,7 @@ class _Header extends StatelessWidget {
               side: const BorderSide(color: AppColors.line),
               shape: const StadiumBorder(),
             ),
-            child: const Text('Actualiser'),
+            child: Text(t.refresh),
           ),
         ),
         const SizedBox(width: 10),
@@ -596,7 +659,7 @@ class _Header extends StatelessWidget {
               foregroundColor: AppColors.accentInk,
               shape: const StadiumBorder(),
             ),
-            child: const Text('Nouveau bouton'),
+            child: Text(t.newButton),
           ),
         ),
       ],
@@ -639,6 +702,7 @@ class _Board extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = S.of(context);
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -646,12 +710,19 @@ class _Board extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: AppColors.line),
         boxShadow: const [
-          BoxShadow(color: Color(0x59000000), blurRadius: 60, offset: Offset(0, 24)),
+          BoxShadow(
+            color: Color(0x59000000),
+            blurRadius: 60,
+            offset: Offset(0, 24),
+          ),
         ],
       ),
       child: error != null
           ? Center(
-              child: Text(error!, style: const TextStyle(color: AppColors.danger)),
+              child: Text(
+                error!,
+                style: const TextStyle(color: AppColors.danger),
+              ),
             )
           : CustomScrollView(
               slivers: [
@@ -660,7 +731,7 @@ class _Board extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          'BOUTONS',
+                          t.buttons,
                           style: AppText.outfit(
                             fontSize: 11,
                             letterSpacing: 1.8,
@@ -671,7 +742,7 @@ class _Board extends StatelessWidget {
                       TextButton(
                         onPressed: onNewSection,
                         child: Text(
-                          'Nouvelle section',
+                          t.newSection,
                           style: AppText.outfit(
                             color: AppColors.accent,
                             fontWeight: FontWeight.w600,
@@ -681,14 +752,15 @@ class _Board extends StatelessWidget {
                     ],
                   ),
                 ),
-                for (final section in catalog.sections) ..._sectionSlivers(section),
+                for (final section in catalog.sections)
+                  ..._sectionSlivers(section),
                 const SliverToBoxAdapter(child: SizedBox(height: 16)),
                 SliverToBoxAdapter(
                   child: Row(
                     children: [
                       Expanded(
                         child: Text(
-                          'SÉQUENCES',
+                          t.sequences,
                           style: AppText.outfit(
                             fontSize: 11,
                             letterSpacing: 1.8,
@@ -699,7 +771,7 @@ class _Board extends StatelessWidget {
                       TextButton(
                         onPressed: onNewSequence,
                         child: Text(
-                          'Nouvelle séquence',
+                          t.newSequence,
                           style: AppText.outfit(
                             color: AppColors.accent,
                             fontWeight: FontWeight.w600,
@@ -716,8 +788,8 @@ class _Board extends StatelessWidget {
                       padding: const EdgeInsets.only(bottom: 24),
                       child: Text(
                         catalog.buttons.isEmpty
-                            ? 'Créez d’abord des boutons, puis enchaînez-les ici.'
-                            : 'Aucune séquence. Reliez plusieurs boutons : le suivant ne part que lorsque le précédent est terminé.',
+                            ? t.sequencesNeedButtons
+                            : t.noSequence,
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: AppColors.muted),
                       ),
@@ -725,24 +797,22 @@ class _Board extends StatelessWidget {
                   )
                 else
                   SliverGrid(
-                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 280,
-                      mainAxisExtent: 148,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                    ),
-                    delegate: SliverChildBuilderDelegate(
-                      (context, i) {
-                        final s = sequences[i];
-                        return SequenceTile(
-                          sequence: s,
-                          buttons: catalog.buttons,
-                          onLaunch: () => onRunSequence(s),
-                          onEdit: () => onEditSequence(s),
-                        );
-                      },
-                      childCount: sequences.length,
-                    ),
+                    gridDelegate:
+                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 280,
+                          mainAxisExtent: 148,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                        ),
+                    delegate: SliverChildBuilderDelegate((context, i) {
+                      final s = sequences[i];
+                      return SequenceTile(
+                        sequence: s,
+                        buttons: catalog.buttons,
+                        onLaunch: () => onRunSequence(s),
+                        onEdit: () => onEditSequence(s),
+                      );
+                    }, childCount: sequences.length),
                   ),
               ],
             ),
@@ -784,15 +854,23 @@ class _Board extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Renommer',
+                    tooltip: S.of(context).rename,
                     onPressed: () => onRenameSection(section),
-                    icon: const Icon(Icons.edit, size: 18, color: AppColors.muted),
+                    icon: const Icon(
+                      Icons.edit,
+                      size: 18,
+                      color: AppColors.muted,
+                    ),
                   ),
                   if (section.id != ButtonSection.generalId)
                     IconButton(
-                      tooltip: 'Supprimer la section',
+                      tooltip: S.of(context).deleteSectionTip,
                       onPressed: () => onDeleteSection(section),
-                      icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.danger),
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        size: 18,
+                        color: AppColors.danger,
+                      ),
                     ),
                 ],
               ),
@@ -938,8 +1016,8 @@ class _ButtonReorderGridState extends State<_ButtonReorderGrid> {
         ),
       ),
       childWhenDragging: const TileDragHandle(),
-      child: const Tooltip(
-        message: 'Glisser pour réordonner',
+      child: Tooltip(
+        message: S.of(context).dragReorder,
         child: MouseRegion(
           cursor: SystemMouseCursors.grab,
           child: TileDragHandle(),
@@ -957,8 +1035,10 @@ class _ButtonReorderGridState extends State<_ButtonReorderGrid> {
         builder: (tileContext) {
           return DragTarget<String>(
             onWillAcceptWithDetails: (_) => true,
-            onMove: (details) => _setGapFromTile(tileContext, i, details.offset),
-            onAcceptWithDetails: (details) => _dropAtGap(details.data, _gap ?? i),
+            onMove: (details) =>
+                _setGapFromTile(tileContext, i, details.offset),
+            onAcceptWithDetails: (details) =>
+                _dropAtGap(details.data, _gap ?? i),
             builder: (context, candidate, _) {
               return ButtonTile(
                 button: button,
@@ -985,8 +1065,9 @@ class _ButtonReorderGridState extends State<_ButtonReorderGrid> {
         const runSpacing = 12.0;
         const minTile = 220.0;
         const gapW = 14.0;
-        final columns =
-            ((constraints.maxWidth - gapW) / (minTile + gapW)).floor().clamp(1, 8);
+        final columns = ((constraints.maxWidth - gapW) / (minTile + gapW))
+            .floor()
+            .clamp(1, 8);
         final rows = <List<int>>[];
         for (var i = 0; i < items.length; i += columns) {
           rows.add([
@@ -1097,7 +1178,9 @@ class _DropPreview extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.accent.withValues(alpha: 0.75)),
+              border: Border.all(
+                color: AppColors.accent.withValues(alpha: 0.75),
+              ),
             ),
             child: ButtonTile(
               button: button,
@@ -1111,4 +1194,3 @@ class _DropPreview extends StatelessWidget {
     );
   }
 }
-

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/action_sequence.dart';
 import '../models/launcher_button.dart';
 import '../services/sequence_store.dart';
@@ -46,11 +47,16 @@ class _SequenceEditorDialogState extends State<SequenceEditorDialog> {
     final s = widget.existing;
     _title = TextEditingController(text: s?.title ?? '');
     _description = TextEditingController(text: s?.description ?? '');
-    _color = AppColors.parseHex(s?.color ?? '#7eb8da', fallback: const Color(0xFF7EB8DA));
+    _color = AppColors.parseHex(
+      s?.color ?? '#7eb8da',
+      fallback: const Color(0xFF7EB8DA),
+    );
     _confirm = s?.confirm ?? false;
     _steps = [...?s?.steps];
     if (_steps.isEmpty && widget.buttons.isNotEmpty) {
-      _steps.add(SequenceStep(id: _uuid.v4(), buttonId: widget.buttons.first.id));
+      _steps.add(
+        SequenceStep(id: _uuid.v4(), buttonId: widget.buttons.first.id),
+      );
     }
   }
 
@@ -62,27 +68,28 @@ class _SequenceEditorDialogState extends State<SequenceEditorDialog> {
   }
 
   InputDecoration _dec(String hint) => InputDecoration(
-        hintText: hint,
-        filled: true,
-        fillColor: AppColors.bg,
-        hintStyle: const TextStyle(color: AppColors.muted),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.line),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.line),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.line),
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      );
+    hintText: hint,
+    filled: true,
+    fillColor: AppColors.bg,
+    hintStyle: const TextStyle(color: AppColors.muted),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: AppColors.line),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: AppColors.line),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: AppColors.line),
+    ),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+  );
 
   @override
   Widget build(BuildContext context) {
+    final t = S.of(context);
     final editing = widget.existing != null;
     return Dialog(
       backgroundColor: AppColors.card,
@@ -102,7 +109,7 @@ class _SequenceEditorDialogState extends State<SequenceEditorDialog> {
                   children: [
                     Expanded(
                       child: Text(
-                        editing ? 'Modifier la séquence' : 'Nouvelle séquence',
+                        editing ? t.editSequence : t.newSequence,
                         style: AppText.display(
                           fontSize: 22,
                           fontWeight: FontWeight.w500,
@@ -122,29 +129,48 @@ class _SequenceEditorDialogState extends State<SequenceEditorDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text('Titre', style: AppText.outfit(color: AppColors.muted, fontSize: 13)),
+                        Text(
+                          t.titleLabel,
+                          style: AppText.outfit(
+                            color: AppColors.muted,
+                            fontSize: 13,
+                          ),
+                        ),
                         const SizedBox(height: 6),
                         DoubleOutlineFocus(
                           child: TextFormField(
                             controller: _title,
                             style: const TextStyle(color: AppColors.ink),
-                            decoration: _dec('Sauvegarde puis copie'),
-                            validator: (v) =>
-                                (v == null || v.trim().isEmpty) ? 'Obligatoire' : null,
+                            decoration: _dec(''),
+                            validator: (v) => (v == null || v.trim().isEmpty)
+                                ? t.required
+                                : null,
                           ),
                         ),
                         const SizedBox(height: 12),
-                        Text('Description', style: AppText.outfit(color: AppColors.muted, fontSize: 13)),
+                        Text(
+                          t.description,
+                          style: AppText.outfit(
+                            color: AppColors.muted,
+                            fontSize: 13,
+                          ),
+                        ),
                         const SizedBox(height: 6),
                         DoubleOutlineFocus(
                           child: TextFormField(
                             controller: _description,
                             style: const TextStyle(color: AppColors.ink),
-                            decoration: _dec('Optionnel'),
+                            decoration: _dec(t.optional),
                           ),
                         ),
                         const SizedBox(height: 12),
-                        Text('Couleur', style: AppText.outfit(color: AppColors.muted, fontSize: 13)),
+                        Text(
+                          t.color,
+                          style: AppText.outfit(
+                            color: AppColors.muted,
+                            fontSize: 13,
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         Wrap(
                           spacing: 8,
@@ -171,14 +197,17 @@ class _SequenceEditorDialogState extends State<SequenceEditorDialog> {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          'Étapes — chaque action attend la fin de la précédente',
-                          style: AppText.outfit(color: AppColors.muted, fontSize: 13),
+                          t.stepsHelp,
+                          style: AppText.outfit(
+                            color: AppColors.muted,
+                            fontSize: 13,
+                          ),
                         ),
                         const SizedBox(height: 8),
                         if (widget.buttons.isEmpty)
-                          const Text(
-                            'Créez d’abord des boutons pour les enchaîner.',
-                            style: TextStyle(color: AppColors.danger),
+                          Text(
+                            t.needButtonsFirst,
+                            style: const TextStyle(color: AppColors.danger),
                           ),
                         for (var i = 0; i < _steps.length; i++) _stepCard(i),
                         const SizedBox(height: 8),
@@ -186,14 +215,18 @@ class _SequenceEditorDialogState extends State<SequenceEditorDialog> {
                           onPressed: widget.buttons.isEmpty
                               ? null
                               : () => setState(() {
-                                    _steps.add(SequenceStep(
+                                  _steps.add(
+                                    SequenceStep(
                                       id: _uuid.v4(),
                                       buttonId: widget.buttons.first.id,
-                                      when: _steps.isEmpty ? 'always' : 'success',
-                                    ));
-                                  }),
+                                      when: _steps.isEmpty
+                                          ? 'always'
+                                          : 'success',
+                                    ),
+                                  );
+                                }),
                           icon: const Icon(Icons.add),
-                          label: const Text('Ajouter une étape'),
+                          label: Text(t.addStep),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.ink,
                             side: const BorderSide(color: AppColors.line),
@@ -204,12 +237,16 @@ class _SequenceEditorDialogState extends State<SequenceEditorDialog> {
                           color: Colors.transparent,
                           child: CheckboxListTile(
                             value: _confirm,
-                            onChanged: (v) => setState(() => _confirm = v ?? false),
+                            onChanged: (v) =>
+                                setState(() => _confirm = v ?? false),
                             contentPadding: EdgeInsets.zero,
                             activeColor: AppColors.accent,
                             title: Text(
-                              'Demander confirmation avant lancement',
-                              style: AppText.outfit(color: AppColors.ink, fontSize: 14),
+                              t.confirmBeforeLaunch,
+                              style: AppText.outfit(
+                                color: AppColors.ink,
+                                fontSize: 14,
+                              ),
                             ),
                             controlAffinity: ListTileControlAffinity.leading,
                           ),
@@ -225,8 +262,11 @@ class _SequenceEditorDialogState extends State<SequenceEditorDialog> {
                       TextButton(
                         onPressed: () => Navigator.pop(context, 'delete'),
                         child: Text(
-                          'Supprimer',
-                          style: AppText.outfit(color: AppColors.danger, fontWeight: FontWeight.w500),
+                          t.delete,
+                          style: AppText.outfit(
+                            color: AppColors.danger,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     const Spacer(),
@@ -237,7 +277,7 @@ class _SequenceEditorDialogState extends State<SequenceEditorDialog> {
                         side: const BorderSide(color: AppColors.line),
                         shape: const StadiumBorder(),
                       ),
-                      child: const Text('Annuler'),
+                      child: Text(t.cancel),
                     ),
                     const SizedBox(width: 10),
                     FilledButton(
@@ -259,9 +299,9 @@ class _SequenceEditorDialogState extends State<SequenceEditorDialog> {
                                 );
                                 Navigator.pop(context, saved);
                               } catch (e) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('$e')),
-                                );
+                                ScaffoldMessenger.of(
+                                  context,
+                                ).showSnackBar(SnackBar(content: Text('$e')));
                               }
                             },
                       style: FilledButton.styleFrom(
@@ -269,7 +309,7 @@ class _SequenceEditorDialogState extends State<SequenceEditorDialog> {
                         foregroundColor: AppColors.accentInk,
                         shape: const StadiumBorder(),
                       ),
-                      child: const Text('Enregistrer'),
+                      child: Text(t.save),
                     ),
                   ],
                 ),
@@ -303,33 +343,48 @@ class _SequenceEditorDialogState extends State<SequenceEditorDialog> {
             Row(
               children: [
                 Text(
-                  'Étape ${index + 1}',
-                  style: AppText.outfit(color: AppColors.ink, fontWeight: FontWeight.w600),
+                  S.of(context).stepN(index + 1),
+                  style: AppText.outfit(
+                    color: AppColors.ink,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const Spacer(),
                 if (index > 0)
                   IconButton(
-                    tooltip: 'Monter',
+                    tooltip: S.of(context).moveUp,
                     onPressed: () => setState(() {
                       final item = _steps.removeAt(index);
                       _steps.insert(index - 1, item);
                     }),
-                    icon: const Icon(Icons.arrow_upward, size: 18, color: AppColors.muted),
+                    icon: const Icon(
+                      Icons.arrow_upward,
+                      size: 18,
+                      color: AppColors.muted,
+                    ),
                   ),
                 if (index < _steps.length - 1)
                   IconButton(
-                    tooltip: 'Descendre',
+                    tooltip: S.of(context).moveDown,
                     onPressed: () => setState(() {
                       final item = _steps.removeAt(index);
                       _steps.insert(index + 1, item);
                     }),
-                    icon: const Icon(Icons.arrow_downward, size: 18, color: AppColors.muted),
+                    icon: const Icon(
+                      Icons.arrow_downward,
+                      size: 18,
+                      color: AppColors.muted,
+                    ),
                   ),
                 if (_steps.length > 1)
                   IconButton(
-                    tooltip: 'Retirer',
+                    tooltip: S.of(context).remove,
                     onPressed: () => setState(() => _steps.removeAt(index)),
-                    icon: const Icon(Icons.close, size: 18, color: AppColors.danger),
+                    icon: const Icon(
+                      Icons.close,
+                      size: 18,
+                      color: AppColors.danger,
+                    ),
                   ),
               ],
             ),
@@ -337,12 +392,15 @@ class _SequenceEditorDialogState extends State<SequenceEditorDialog> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
-                  'Toujours exécutée en premier',
+                  S.of(context).alwaysFirst,
                   style: AppText.outfit(color: AppColors.muted, fontSize: 12),
                 ),
               )
             else ...[
-              Text('Lancer cette étape', style: AppText.outfit(color: AppColors.muted, fontSize: 12)),
+              Text(
+                S.of(context).runThisStep,
+                style: AppText.outfit(color: AppColors.muted, fontSize: 12),
+              ),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
                 key: ValueKey('${step.id}-when'),
@@ -350,11 +408,23 @@ class _SequenceEditorDialogState extends State<SequenceEditorDialog> {
                 dropdownColor: AppColors.bg2,
                 style: const TextStyle(color: AppColors.ink, fontSize: 14),
                 decoration: _dec(''),
-                items: const [
-                  DropdownMenuItem(value: 'always', child: Text('Toujours')),
-                  DropdownMenuItem(value: 'success', child: Text('Si la précédente a réussi (code 0)')),
-                  DropdownMenuItem(value: 'failure', child: Text('Si la précédente a échoué (code ≠ 0)')),
-                  DropdownMenuItem(value: 'exitCode', child: Text('Si le code de sortie est…')),
+                items: [
+                  DropdownMenuItem(
+                    value: 'always',
+                    child: Text(S.of(context).always),
+                  ),
+                  DropdownMenuItem(
+                    value: 'success',
+                    child: Text(S.of(context).ifPreviousOk),
+                  ),
+                  DropdownMenuItem(
+                    value: 'failure',
+                    child: Text(S.of(context).ifPreviousFailed),
+                  ),
+                  DropdownMenuItem(
+                    value: 'exitCode',
+                    child: Text(S.of(context).ifExitCode),
+                  ),
                 ],
                 onChanged: (v) => setState(() {
                   _steps[index] = step.copyWith(when: v ?? 'always');
@@ -366,14 +436,18 @@ class _SequenceEditorDialogState extends State<SequenceEditorDialog> {
                   initialValue: '${step.exitCode ?? 0}',
                   keyboardType: TextInputType.number,
                   style: const TextStyle(color: AppColors.ink),
-                  decoration: _dec('Code, ex. 0'),
-                  onChanged: (v) => _steps[index] =
-                      step.copyWith(exitCode: int.tryParse(v.trim()) ?? 0),
+                  decoration: _dec(S.of(context).exitCodeHint),
+                  onChanged: (v) => _steps[index] = step.copyWith(
+                    exitCode: int.tryParse(v.trim()) ?? 0,
+                  ),
                 ),
               ],
               const SizedBox(height: 8),
             ],
-            Text('Bouton', style: AppText.outfit(color: AppColors.muted, fontSize: 12)),
+            Text(
+              S.of(context).button,
+              style: AppText.outfit(color: AppColors.muted, fontSize: 12),
+            ),
             const SizedBox(height: 6),
             DropdownButtonFormField<String>(
               key: ValueKey('${step.id}-button'),

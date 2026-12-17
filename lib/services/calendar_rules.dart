@@ -1,5 +1,6 @@
 import 'package:uuid/uuid.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/calendar_task.dart';
 
 class CalendarRules {
@@ -8,7 +9,7 @@ class CalendarRules {
   static CalendarTask sanitize(CalendarTask input, {String? existingId}) {
     final title = input.title.trim();
     if (title.isEmpty) {
-      throw StateError('Le titre est obligatoire.');
+      throw StateError(S.active.titleRequired);
     }
     final interval = input.unit == RecurrenceUnit.none
         ? 1

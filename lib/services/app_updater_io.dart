@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../l10n/app_strings.dart';
+
 import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -48,13 +50,14 @@ class AppUpdater {
       },
     );
     if (res.statusCode == 404) {
-      throw StateError('Aucune release GitHub publiée.');
+      throw StateError(S.active.noGithubRelease);
     }
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw StateError('GitHub a répondu ${res.statusCode}.');
+      throw StateError(S.active.githubStatus(res.statusCode));
     }
     final latest = parseGithubRelease(jsonDecode(res.body));
-    final available = latest.version != null &&
+    final available =
+        latest.version != null &&
         latest.version!.isNewerThan(current) &&
         (latest.assetUrl ?? '').isNotEmpty;
     return UpdateCheck(current: current, latest: latest, available: available);
@@ -65,11 +68,11 @@ class AppUpdater {
     void Function(double progress)? onProgress,
   }) async {
     if (!canInstall) {
-      throw StateError('L’installation auto n’est disponible que sur Windows.');
+      throw StateError(S.active.updateWindowsOnly);
     }
     final url = release.assetUrl;
     if (url == null || url.isEmpty) {
-      throw StateError('Cette release n’a pas de zip Windows.');
+      throw StateError(S.active.noWindowsZip);
     }
 
     final temp = await Directory.systemTemp.createTemp('routine-update-');
@@ -98,7 +101,7 @@ class AppUpdater {
     request.headers['User-Agent'] = 'Routine';
     final response = await _http.send(request);
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw StateError('Téléchargement impossible (${response.statusCode}).');
+      throw StateError(S.active.downloadFailed(response.statusCode));
     }
     final total = response.contentLength ?? 0;
     var received = 0;
@@ -137,11 +140,12 @@ class AppUpdater {
     final direct = File(p.join(extracted.path, exeName));
     if (direct.existsSync()) return extracted;
     for (final entity in extracted.listSync()) {
-      if (entity is Directory && File(p.join(entity.path, exeName)).existsSync()) {
+      if (entity is Directory &&
+          File(p.join(entity.path, exeName)).existsSync()) {
         return entity;
       }
     }
-    throw StateError('Le zip ne contient pas $exeName.');
+    throw StateError(S.active.zipMissingExe(exeName));
   }
 
   Future<void> _launchSwap(Directory payload) async {
@@ -159,12 +163,15 @@ class AppUpdater {
       ),
       flush: true,
     );
-    launcher.writeAsStringSync(windowsHiddenCmdLauncher(script.path), flush: true);
-    await Process.start(
-      'wscript.exe',
-      ['//B', '//nologo', launcher.path],
-      mode: ProcessStartMode.detached,
+    launcher.writeAsStringSync(
+      windowsHiddenCmdLauncher(script.path),
+      flush: true,
     );
+    await Process.start('wscript.exe', [
+      '//B',
+      '//nologo',
+      launcher.path,
+    ], mode: ProcessStartMode.detached);
     await Future<void>.delayed(const Duration(milliseconds: 400));
     exit(0);
   }

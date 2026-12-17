@@ -1,5 +1,6 @@
 import 'package:uuid/uuid.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/action_sequence.dart';
 
 class SequenceRules {
@@ -8,14 +9,14 @@ class SequenceRules {
   static ActionSequence sanitize(ActionSequence input, {String? existingId}) {
     final title = input.title.trim();
     if (title.isEmpty) {
-      throw StateError('Le titre est obligatoire.');
+      throw StateError(S.active.titleRequired);
     }
     if (input.steps.isEmpty) {
-      throw StateError('Ajoutez au moins une étape.');
+      throw StateError(S.active.stepRequired);
     }
     for (final step in input.steps) {
       if (step.buttonId.trim().isEmpty) {
-        throw StateError('Chaque étape doit viser un bouton.');
+        throw StateError(S.active.stepNeedsButton);
       }
     }
     const allowed = {'always', 'success', 'failure', 'exitCode'};
@@ -29,13 +30,15 @@ class SequenceRules {
       steps: [
         for (var i = 0; i < input.steps.length; i++)
           SequenceStep(
-            id: input.steps[i].id.trim().isEmpty ? _uuid.v4() : input.steps[i].id,
+            id: input.steps[i].id.trim().isEmpty
+                ? _uuid.v4()
+                : input.steps[i].id,
             buttonId: input.steps[i].buttonId,
             when: i == 0
                 ? 'always'
                 : (allowed.contains(input.steps[i].when)
-                    ? input.steps[i].when
-                    : 'always'),
+                      ? input.steps[i].when
+                      : 'always'),
             exitCode: input.steps[i].exitCode,
           ),
       ],

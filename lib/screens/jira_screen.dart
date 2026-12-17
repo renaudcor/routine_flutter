@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/jira_models.dart';
 import '../services/jira_client.dart';
 import '../services/jira_search.dart';
@@ -193,13 +194,16 @@ class _JiraScreenState extends State<JiraScreen> {
     final text = _clean(e).toLowerCase();
     return text.contains('identifiant') ||
         text.contains('jeton') ||
+        text.contains('credential') ||
+        text.contains('token') ||
         text.contains('401') ||
         text.contains('403') ||
-        text.contains('url jira');
+        text.contains('url');
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = S.of(context);
     final grouped = groupIssuesByColumn(_snapshot.columns, _snapshot.issues);
     final columnOrder = [
       ..._snapshot.columns.map((c) => c.name),
@@ -249,7 +253,7 @@ class _JiraScreenState extends State<JiraScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'JIRA',
+                                    'Jira',
                                     style: AppText.outfit(
                                       fontSize: 11,
                                       letterSpacing: 1.8,
@@ -257,7 +261,7 @@ class _JiraScreenState extends State<JiraScreen> {
                                     ),
                                   ),
                                   Text(
-                                    'Board assigné',
+                                    t.assignedBoard,
                                     style: AppText.display(
                                       fontSize: 32,
                                       fontWeight: FontWeight.w600,
@@ -277,7 +281,7 @@ class _JiraScreenState extends State<JiraScreen> {
                                 foregroundColor: AppColors.accentInk,
                                 shape: const StadiumBorder(),
                               ),
-                              child: const Text('Actualiser'),
+                              child: Text(t.refresh),
                             ),
                           ],
                         ),
@@ -309,28 +313,66 @@ class _JiraScreenState extends State<JiraScreen> {
                                   ),
                                 )
                               : _snapshot.issues.isEmpty
-                              ? const Center(
+                              ? Center(
                                   child: Text(
-                                    'Aucun ticket ouvert assigné sur ce board.',
-                                    style: TextStyle(color: AppColors.muted),
+                                    t.noIssues,
+                                    style: const TextStyle(color: AppColors.muted),
                                   ),
                                 )
-                              : ListView(
-                                  scrollDirection: Axis.horizontal,
+                              : Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
-                                    for (final name in columnOrder)
-                                      _BoardColumn(
-                                        title: name,
-                                        issues: grouped[name] ?? const [],
-                                        column: _snapshot.columns
-                                            .where((c) => c.name == name)
-                                            .firstOrNull,
-                                        collapsed: _saved.collapsedColumns
-                                            .contains(name),
-                                        onToggle: () => _toggleColumn(name),
-                                        onOpen: _openIssue,
-                                        onDrop: _dropOnColumn,
-                                      ),
+                                    for (
+                                      var i = 0;
+                                      i < columnOrder.length;
+                                      i++
+                                    ) ...[
+                                      if (i > 0) const SizedBox(width: 12),
+                                      if (_saved.collapsedColumns.contains(
+                                        columnOrder[i],
+                                      ))
+                                        _BoardColumn(
+                                          title: columnOrder[i] == 'Autres'
+                                              ? t.others
+                                              : columnOrder[i],
+                                          issues:
+                                              grouped[columnOrder[i]] ??
+                                              const [],
+                                          column: _snapshot.columns
+                                              .where(
+                                                (c) => c.name == columnOrder[i],
+                                              )
+                                              .firstOrNull,
+                                          collapsed: true,
+                                          onToggle: () =>
+                                              _toggleColumn(columnOrder[i]),
+                                          onOpen: _openIssue,
+                                          onDrop: _dropOnColumn,
+                                        )
+                                      else
+                                        Expanded(
+                                          child: _BoardColumn(
+                                            title: columnOrder[i] == 'Autres'
+                                                ? t.others
+                                                : columnOrder[i],
+                                            issues:
+                                                grouped[columnOrder[i]] ??
+                                                const [],
+                                            column: _snapshot.columns
+                                                .where(
+                                                  (c) =>
+                                                      c.name == columnOrder[i],
+                                                )
+                                                .firstOrNull,
+                                            collapsed: false,
+                                            onToggle: () =>
+                                                _toggleColumn(columnOrder[i]),
+                                            onOpen: _openIssue,
+                                            onDrop: _dropOnColumn,
+                                          ),
+                                        ),
+                                    ],
                                   ],
                                 ),
                         ),
@@ -372,11 +414,8 @@ class _BoardColumn extends StatelessWidget {
         if (target != null) onDrop(details.data, target);
       },
       builder: (context, candidate, _) {
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOut,
-          width: collapsed ? 56 : 268,
-          margin: const EdgeInsets.only(right: 12),
+        final body = Container(
+          width: collapsed ? 56 : null,
           padding: collapsed
               ? const EdgeInsets.fromLTRB(8, 12, 8, 12)
               : const EdgeInsets.all(12),
@@ -434,7 +473,7 @@ class _BoardColumn extends StatelessWidget {
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Réduire la colonne',
+                          tooltip: S.of(context).collapseColumn,
                           onPressed: onToggle,
                           visualDensity: VisualDensity.compact,
                           icon: const Icon(
@@ -459,9 +498,12 @@ class _BoardColumn extends StatelessWidget {
                               color: Colors.transparent,
                               child: Opacity(
                                 opacity: 0.92,
-                                child: JiraIssueCard(
-                                  issue: issue,
-                                  onTap: () {},
+                                child: SizedBox(
+                                  width: 240,
+                                  child: JiraIssueCard(
+                                    issue: issue,
+                                    onTap: () {},
+                                  ),
                                 ),
                               ),
                             ),
@@ -480,6 +522,7 @@ class _BoardColumn extends StatelessWidget {
                   ],
                 ),
         );
+        return body;
       },
     );
   }
@@ -522,7 +565,7 @@ class _SetupPane extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Connexion Jira',
+                  S.of(context).jiraConnectTitle,
                   textAlign: TextAlign.center,
                   style: AppText.display(
                     fontSize: 26,
@@ -532,7 +575,7 @@ class _SetupPane extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Indique l’URL de ton espace Atlassian, l’e-mail du compte, et un jeton API. Routine n’utilise pas le mot de passe.',
+                  S.of(context).jiraConnectBody,
                   textAlign: TextAlign.center,
                   style: AppText.outfit(
                     fontSize: 13,
@@ -545,7 +588,7 @@ class _SetupPane extends StatelessWidget {
                   child: InkWell(
                     onTap: openJiraApiTokenPage,
                     child: Text(
-                      'Créer un jeton API Atlassian',
+                      S.of(context).createToken,
                       style:
                           AppText.outfit(
                             fontSize: 13,
@@ -592,7 +635,7 @@ class _SetupPane extends StatelessWidget {
                             color: AppColors.accentInk,
                           ),
                         )
-                      : const Text('Connecter'),
+                      : Text(S.of(context).connect),
                 ),
               ],
             ),
@@ -642,14 +685,14 @@ class _SettingsSection extends StatelessWidget {
             iconColor: AppColors.muted,
             collapsedIconColor: AppColors.muted,
             title: Text(
-              'Paramètres',
+              S.of(context).jiraSettings,
               style: AppText.outfit(
                 fontWeight: FontWeight.w700,
                 color: AppColors.ink,
               ),
             ),
             subtitle: Text(
-              'Connexion et board',
+              S.of(context).connectionAndBoard,
               style: AppText.outfit(fontSize: 12, color: AppColors.muted),
             ),
             children: [
@@ -666,7 +709,7 @@ class _SettingsSection extends StatelessWidget {
                 child: InkWell(
                   onTap: openJiraApiTokenPage,
                   child: Text(
-                    'Créer un jeton API Atlassian',
+                    S.of(context).createToken,
                     style: AppText.outfit(fontSize: 12, color: AppColors.accent)
                         .copyWith(
                           decoration: TextDecoration.underline,
@@ -678,7 +721,7 @@ class _SettingsSection extends StatelessWidget {
               if (boards.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 InputDecorator(
-                  decoration: jiraFieldDecoration('Board', ''),
+                  decoration: jiraFieldDecoration(S.of(context).board, ''),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<int>(
                       value: boards.any((b) => b.id == boardId)
@@ -709,7 +752,7 @@ class _SettingsSection extends StatelessWidget {
                     foregroundColor: AppColors.accentInk,
                     shape: const StadiumBorder(),
                   ),
-                  child: const Text('Enregistrer'),
+                  child: Text(S.of(context).save),
                 ),
               ),
             ],
@@ -755,7 +798,7 @@ class _ConnectionFields extends StatelessWidget {
             controller: email,
             style: const TextStyle(color: AppColors.ink),
             decoration: jiraFieldDecoration(
-              'E-mail Atlassian',
+              S.of(context).atlassianEmail,
               'toi@societe.com',
             ),
           ),
@@ -767,8 +810,8 @@ class _ConnectionFields extends StatelessWidget {
             obscureText: true,
             style: const TextStyle(color: AppColors.ink),
             decoration: jiraFieldDecoration(
-              'Jeton API',
-              hasSavedToken ? 'Laisser vide pour garder le jeton' : 'Jeton API',
+              S.of(context).apiToken,
+              hasSavedToken ? S.of(context).keepToken : S.of(context).apiToken,
             ),
             onSubmitted: (_) => onSubmit(),
           ),

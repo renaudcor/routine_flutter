@@ -8,6 +8,7 @@ class SequenceStep {
 
   final String id;
   final String buttonId;
+
   /// always | success | failure | exitCode
   final String when;
   final int? exitCode;
@@ -49,11 +50,11 @@ class SequenceStep {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'buttonId': buttonId,
-        'when': when,
-        if (exitCode != null) 'exitCode': exitCode,
-      };
+    'id': id,
+    'buttonId': buttonId,
+    'when': when,
+    if (exitCode != null) 'exitCode': exitCode,
+  };
 
   factory SequenceStep.fromJson(Map<String, dynamic> json) {
     return SequenceStep(
@@ -101,13 +102,13 @@ class ActionSequence {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'description': description,
-        'color': color,
-        'confirm': confirm,
-        'steps': steps.map((s) => s.toJson()).toList(),
-      };
+    'id': id,
+    'title': title,
+    'description': description,
+    'color': color,
+    'confirm': confirm,
+    'steps': steps.map((s) => s.toJson()).toList(),
+  };
 
   factory ActionSequence.fromJson(Map<String, dynamic> json) {
     final rawSteps = json['steps'];
@@ -119,9 +120,9 @@ class ActionSequence {
       confirm: json['confirm'] as bool? ?? false,
       steps: rawSteps is List
           ? rawSteps
-              .whereType<Map>()
-              .map((e) => SequenceStep.fromJson(Map<String, dynamic>.from(e)))
-              .toList()
+                .whereType<Map>()
+                .map((e) => SequenceStep.fromJson(Map<String, dynamic>.from(e)))
+                .toList()
           : const [],
     );
   }

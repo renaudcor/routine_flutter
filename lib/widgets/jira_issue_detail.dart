@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/jira_models.dart';
 import '../services/jira_client.dart';
 import '../services/jira_search.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import 'double_outline.dart';
+import 'jira_log_motion.dart';
 
 class JiraIssueDetailDialog extends StatefulWidget {
   const JiraIssueDetailDialog({
@@ -28,10 +30,13 @@ class _JiraIssueDetailDialogState extends State<JiraIssueDetailDialog> {
   late final TextEditingController _comment;
   late final TextEditingController _remaining;
   JiraIssueDetail? _detail;
+  JiraWorklog? _editing;
   String? _error;
   String? _logError;
   var _loading = true;
   var _logging = false;
+  var _burstId = 0;
+  var _burstLabel = '';
 
   @override
   void initState() {
@@ -81,24 +86,110 @@ class _JiraIssueDetailDialogState extends State<JiraIssueDetailDialog> {
     if (_logging) return;
     setState(() => _logError = null);
     if (!isJiraDuration(_duration.text)) {
-      setState(
-        () => _logError = 'Indique une durée Jira, par exemple 15m ou 1h 30m.',
-      );
+      setState(() => _logError = S.of(context).badDuration);
       return;
     }
+    final editing = _editing;
+    final logged = _duration.text.trim();
     setState(() => _logging = true);
     try {
-      await widget.client.addWorklog(
-        settings: widget.settings,
-        issueKey: widget.issue.key,
-        timeSpent: _duration.text,
-        comment: _comment.text,
-        remainingEstimate: _remaining.text,
-      );
+      if (editing != null) {
+        await widget.client.updateWorklog(
+          settings: widget.settings,
+          issueKey: widget.issue.key,
+          worklogId: editing.id,
+          timeSpent: logged,
+          comment: _comment.text,
+        );
+      } else {
+        await widget.client.addWorklog(
+          settings: widget.settings,
+          issueKey: widget.issue.key,
+          timeSpent: logged,
+          comment: _comment.text,
+          remainingEstimate: _remaining.text,
+        );
+      }
       if (!mounted) return;
       _duration.clear();
       _comment.clear();
       _remaining.clear();
+      setState(() {
+        _editing = null;
+        _burstLabel = editing == null ? '+$logged' : logged;
+        _burstId++;
+      });
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      setState(
+        () => _logError = '$e'
+            .replaceFirst('Bad state: ', '')
+            .replaceFirst('StateError: ', ''),
+      );
+    } finally {
+      if (mounted) setState(() => _logging = false);
+    }
+  }
+
+  void _startEdit(JiraWorklog log) {
+    setState(() {
+      _editing = log;
+      _duration.text = log.timeSpent;
+      _comment.text = log.comment;
+      _logError = null;
+    });
+  }
+
+  void _cancelEdit() {
+    setState(() {
+      _editing = null;
+      _duration.clear();
+      _comment.clear();
+      _remaining.clear();
+      _logError = null;
+    });
+  }
+
+  Future<void> _deleteWorklog(JiraWorklog log) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.card,
+        title: Text(
+          S.of(context).deleteEntry,
+          style: AppText.outfit(
+            color: AppColors.ink,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        content: Text(
+          '${log.timeSpent}${log.comment.isEmpty ? '' : ' — ${log.comment}'}',
+          style: AppText.outfit(color: AppColors.muted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(S.of(context).cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            child: Text(S.of(context).delete),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _logging = true);
+    try {
+      await widget.client.deleteWorklog(
+        settings: widget.settings,
+        issueKey: widget.issue.key,
+        worklogId: log.id,
+      );
+      if (!mounted) return;
+      if (_editing?.id == log.id) _cancelEdit();
       await _load();
     } catch (e) {
       if (!mounted) return;
@@ -122,55 +213,67 @@ class _JiraIssueDetailDialogState extends State<JiraIssueDetailDialog> {
         borderRadius: BorderRadius.circular(22),
         side: const BorderSide(color: AppColors.line),
       ),
-      child: SizedBox(
-        width: 720,
-        height: maxHeight,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: SizedBox(
+          width: 720,
+          height: maxHeight,
+          child: Stack(
             children: [
-              _TicketHeader(issue: issue, detail: _detail),
-              const SizedBox(height: 16),
-              Expanded(
-                child: _loading
-                    ? const Center(
-                        child: CircularProgressIndicator(
-                          color: AppColors.accent,
-                        ),
-                      )
-                    : _error != null
-                    ? Center(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _TicketHeader(issue: issue, detail: _detail),
+                    const SizedBox(height: 16),
+                    Expanded(
+                      child: _loading
+                          ? const Center(
+                              child: CircularProgressIndicator(
+                                color: AppColors.accent,
+                              ),
+                            )
+                          : _error != null
+                          ? Center(
+                              child: Text(
+                                _error!,
+                                style: const TextStyle(color: AppColors.danger),
+                              ),
+                            )
+                          : SingleChildScrollView(
+                              child: _DetailBody(
+                                detail: _detail!,
+                                duration: _duration,
+                                comment: _comment,
+                                remaining: _remaining,
+                                logging: _logging,
+                                logError: _logError,
+                                editing: _editing,
+                                onPreset: (value) =>
+                                    setState(() => _duration.text = value),
+                                onSubmit: _logTime,
+                                onEdit: _startEdit,
+                                onCancelEdit: _cancelEdit,
+                                onDelete: _deleteWorklog,
+                              ),
+                            ),
+                    ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () => Navigator.pop(context),
                         child: Text(
-                          _error!,
-                          style: const TextStyle(color: AppColors.danger),
-                        ),
-                      )
-                    : SingleChildScrollView(
-                        child: _DetailBody(
-                          detail: _detail!,
-                          duration: _duration,
-                          comment: _comment,
-                          remaining: _remaining,
-                          logging: _logging,
-                          logError: _logError,
-                          onPreset: (value) =>
-                              setState(() => _duration.text = value),
-                          onSubmit: _logTime,
+                          S.of(context).close,
+                          style: const TextStyle(color: AppColors.ink),
                         ),
                       ),
-              ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text(
-                    'Fermer',
-                    style: TextStyle(color: AppColors.ink),
-                  ),
+                    ),
+                  ],
                 ),
               ),
+              JiraLogMotionOverlay(burstId: _burstId, label: _burstLabel),
             ],
           ),
         ),
@@ -221,7 +324,7 @@ class _TicketHeader extends StatelessWidget {
               if (detail != null && detail!.assignee.isNotEmpty)
                 _Chip(label: detail!.assignee),
               if (detail != null && detail!.parentKey.isNotEmpty)
-                _Chip(label: 'Parent ${detail!.parentKey}'),
+                _Chip(label: S.of(context).parentOf(detail!.parentKey)),
             ],
           ),
         ],
@@ -238,8 +341,12 @@ class _DetailBody extends StatelessWidget {
     required this.remaining,
     required this.logging,
     required this.logError,
+    required this.editing,
     required this.onPreset,
     required this.onSubmit,
+    required this.onEdit,
+    required this.onCancelEdit,
+    required this.onDelete,
   });
 
   final JiraIssueDetail detail;
@@ -248,8 +355,12 @@ class _DetailBody extends StatelessWidget {
   final TextEditingController remaining;
   final bool logging;
   final String? logError;
+  final JiraWorklog? editing;
   final ValueChanged<String> onPreset;
   final VoidCallback onSubmit;
+  final ValueChanged<JiraWorklog> onEdit;
+  final VoidCallback onCancelEdit;
+  final ValueChanged<JiraWorklog> onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -257,10 +368,10 @@ class _DetailBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Panel(
-          title: 'Description',
+          title: S.of(context).description,
           child: Text(
             detail.description.isEmpty
-                ? 'Pas de description.'
+                ? S.of(context).noDescription
                 : detail.description,
             style: AppText.outfit(
               fontSize: 14,
@@ -272,7 +383,7 @@ class _DetailBody extends StatelessWidget {
           ),
         ),
         _Panel(
-          title: 'Temps',
+          title: S.of(context).time,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -280,29 +391,38 @@ class _DetailBody extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _StatBox(
-                      label: 'Estimé',
+                      label: S.of(context).estimated,
                       value: _orDash(detail.originalEstimate),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: _StatBox(
-                      label: 'Passé',
+                      label: S.of(context).spent,
                       value: _orDash(detail.timeSpent),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: _StatBox(
-                      label: 'Reste',
+                      label: S.of(context).remaining,
                       value: _orDash(detail.remainingEstimate),
                     ),
                   ),
                 ],
               ),
+              const SizedBox(height: 14),
+              _TimeProgress(
+                spentSeconds: detail.timeSpentSeconds,
+                originalSeconds: detail.originalEstimateSeconds,
+                spentLabel: detail.timeSpent,
+                originalLabel: detail.originalEstimate,
+              ),
               const SizedBox(height: 16),
               Text(
-                'Logger du temps',
+                editing == null
+                    ? S.of(context).logTime
+                    : S.of(context).editEntry,
                 style: AppText.outfit(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -311,7 +431,7 @@ class _DetailBody extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                'Durée au format Jira : 15m, 1h, 1h 30m, 1j…',
+                S.of(context).durationHelp,
                 style: AppText.outfit(fontSize: 12, color: AppColors.muted),
               ),
               const SizedBox(height: 8),
@@ -319,7 +439,14 @@ class _DetailBody extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final preset in const ['15m', '30m', '1h', '2h', '4h', '1j'])
+                  for (final preset in const [
+                    '15m',
+                    '30m',
+                    '1h',
+                    '2h',
+                    '4h',
+                    '1j',
+                  ])
                     ActionChip(
                       label: Text(preset),
                       onPressed: () => onPreset(preset),
@@ -342,26 +469,28 @@ class _DetailBody extends StatelessWidget {
                         controller: duration,
                         style: const TextStyle(color: AppColors.ink),
                         decoration: jiraDetailFieldDecoration(
-                          'Durée',
+                          S.of(context).duration,
                           '1h 30m',
                         ),
                         onSubmitted: (_) => onSubmit(),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: DoubleOutlineFocus(
-                      child: TextField(
-                        controller: remaining,
-                        style: const TextStyle(color: AppColors.ink),
-                        decoration: jiraDetailFieldDecoration(
-                          'Nouveau reste',
-                          'optionnel',
+                  if (editing == null) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: DoubleOutlineFocus(
+                        child: TextField(
+                          controller: remaining,
+                          style: const TextStyle(color: AppColors.ink),
+                          decoration: jiraDetailFieldDecoration(
+                            S.of(context).newRemaining,
+                            'optionnel',
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
               const SizedBox(height: 8),
@@ -372,8 +501,8 @@ class _DetailBody extends StatelessWidget {
                   maxLines: 4,
                   style: const TextStyle(color: AppColors.ink),
                   decoration: jiraDetailFieldDecoration(
-                    'Commentaire',
-                    'Ce que tu as fait',
+                    S.of(context).comment,
+                    S.of(context).whatYouDid,
                   ),
                 ),
               ),
@@ -387,24 +516,49 @@ class _DetailBody extends StatelessWidget {
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerRight,
-                child: FilledButton.icon(
-                  onPressed: logging ? null : onSubmit,
-                  icon: logging
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.accentInk,
-                          ),
-                        )
-                      : const Icon(Icons.timer_outlined, size: 18),
-                  label: Text(logging ? 'Envoi…' : 'Enregistrer le temps'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.accent,
-                    foregroundColor: AppColors.accentInk,
-                    shape: const StadiumBorder(),
-                  ),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (editing != null)
+                      TextButton(
+                        onPressed: logging ? null : onCancelEdit,
+                        child: Text(
+                          S.of(context).cancel,
+                          style: const TextStyle(color: AppColors.ink),
+                        ),
+                      ),
+                    FilledButton.icon(
+                      onPressed: logging ? null : onSubmit,
+                      icon: logging
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.accentInk,
+                              ),
+                            )
+                          : Icon(
+                              editing == null
+                                  ? Icons.timer_outlined
+                                  : Icons.save_outlined,
+                              size: 18,
+                            ),
+                      label: Text(
+                        logging
+                            ? S.of(context).sending
+                            : editing == null
+                            ? S.of(context).saveTime
+                            : S.of(context).updateEntry,
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.accent,
+                        foregroundColor: AppColors.accentInk,
+                        shape: const StadiumBorder(),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (detail.worklogs.isNotEmpty) ...[
@@ -412,7 +566,7 @@ class _DetailBody extends StatelessWidget {
                 const Divider(color: AppColors.line, height: 1),
                 const SizedBox(height: 12),
                 Text(
-                  'Journal',
+                  S.of(context).worklog,
                   style: AppText.outfit(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -424,11 +578,15 @@ class _DetailBody extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Container(
-                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
                       decoration: BoxDecoration(
                         color: AppColors.bg.withValues(alpha: 0.55),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.line),
+                        border: Border.all(
+                          color: editing?.id == log.id
+                              ? AppColors.accent
+                              : AppColors.line,
+                        ),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -472,6 +630,28 @@ class _DetailBody extends StatelessWidget {
                               ],
                             ),
                           ),
+                          if (log.id.isNotEmpty) ...[
+                            IconButton(
+                              tooltip: S.of(context).edit,
+                              visualDensity: VisualDensity.compact,
+                              onPressed: logging ? null : () => onEdit(log),
+                              icon: const Icon(
+                                Icons.edit_outlined,
+                                size: 18,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: S.of(context).delete,
+                              visualDensity: VisualDensity.compact,
+                              onPressed: logging ? null : () => onDelete(log),
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                size: 18,
+                                color: AppColors.danger,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -482,7 +662,7 @@ class _DetailBody extends StatelessWidget {
         ),
         if (detail.comments.isNotEmpty)
           _Panel(
-            title: 'Commentaires',
+            title: S.of(context).comments,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -507,7 +687,9 @@ class _DetailBody extends StatelessWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          comment.body.isEmpty ? '(vide)' : comment.body,
+                          comment.body.isEmpty
+                              ? S.of(context).empty
+                              : comment.body,
                           style: AppText.outfit(
                             fontSize: 13,
                             color: AppColors.ink,
@@ -525,7 +707,7 @@ class _DetailBody extends StatelessWidget {
             detail.reporter.isNotEmpty ||
             detail.updated.isNotEmpty)
           _Panel(
-            title: 'Suivi',
+            title: S.of(context).tracking,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -542,11 +724,11 @@ class _DetailBody extends StatelessWidget {
                 Text(
                   [
                     if (detail.reporter.isNotEmpty)
-                      'Rapporté par ${detail.reporter}',
+                      S.of(context).reportedBy(detail.reporter),
                     if (detail.created.isNotEmpty)
-                      'créé ${formatJiraDate(detail.created)}',
+                      S.of(context).createdOn(formatJiraDate(detail.created)),
                     if (detail.updated.isNotEmpty)
-                      'modifié ${formatJiraDate(detail.updated)}',
+                      S.of(context).modifiedOn(formatJiraDate(detail.updated)),
                   ].join('\n'),
                   style: AppText.outfit(
                     fontSize: 13,
@@ -562,6 +744,149 @@ class _DetailBody extends StatelessWidget {
   }
 
   String _orDash(String value) => value.isEmpty ? '—' : value;
+}
+
+class _TimeProgress extends StatefulWidget {
+  const _TimeProgress({
+    required this.spentSeconds,
+    required this.originalSeconds,
+    required this.spentLabel,
+    required this.originalLabel,
+  });
+
+  final int spentSeconds;
+  final int originalSeconds;
+  final String spentLabel;
+  final String originalLabel;
+
+  @override
+  State<_TimeProgress> createState() => _TimeProgressState();
+}
+
+class _TimeProgressState extends State<_TimeProgress> {
+  var _fromSpent = 0;
+
+  @override
+  void didUpdateWidget(covariant _TimeProgress oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.spentSeconds != widget.spentSeconds) {
+      _fromSpent = oldWidget.spentSeconds;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final original = widget.originalSeconds;
+    final over = original > 0 && widget.spentSeconds > original;
+    final scale = original > 0
+        ? (over ? widget.spentSeconds : original)
+        : (widget.spentSeconds == 0 ? 1 : widget.spentSeconds);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TweenAnimationBuilder<double>(
+          tween: Tween(
+            begin: _fromSpent.toDouble(),
+            end: widget.spentSeconds.toDouble(),
+          ),
+          duration: const Duration(milliseconds: 650),
+          curve: Curves.easeOutCubic,
+          builder: (context, spent, _) {
+            final overflow = original > 0
+                ? (spent - original).clamp(0, double.infinity)
+                : 0.0;
+            final within = original > 0
+                ? spent.clamp(0, original.toDouble())
+                : spent;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: SizedBox(
+                    height: 12,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final w = constraints.maxWidth;
+                        return Stack(
+                          children: [
+                            ColoredBox(
+                              color: AppColors.bg,
+                              child: SizedBox(width: w, height: 12),
+                            ),
+                            if (original > 0)
+                              Positioned(
+                                left: 0,
+                                width: (original / scale) * w,
+                                height: 12,
+                                child: ColoredBox(
+                                  color: AppColors.line.withValues(alpha: 0.85),
+                                ),
+                              ),
+                            Positioned(
+                              left: 0,
+                              width: (within / scale) * w,
+                              height: 12,
+                              child: const ColoredBox(color: AppColors.accent),
+                            ),
+                            if (overflow > 0)
+                              Positioned(
+                                left: (original / scale) * w,
+                                width: (overflow / scale) * w,
+                                height: 12,
+                                child: const ColoredBox(
+                                  color: AppColors.danger,
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _caption(
+                    spent: spent.round(),
+                    original: original,
+                    over: original > 0 && spent > original,
+                  ),
+                  style: AppText.outfit(
+                    fontSize: 12,
+                    color: original > 0 && spent > original
+                        ? AppColors.danger
+                        : AppColors.muted,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  String _caption({
+    required int spent,
+    required int original,
+    required bool over,
+  }) {
+    final spentText = widget.spentLabel.isNotEmpty
+        ? widget.spentLabel
+        : formatJiraSeconds(spent);
+    if (original <= 0) {
+      return spent <= 0 ? S.active.noEstimate : S.active.spentOnly(spentText);
+    }
+    final originalText = widget.originalLabel.isNotEmpty
+        ? widget.originalLabel
+        : formatJiraSeconds(original);
+    if (over) {
+      final extra = formatJiraSeconds(spent - original);
+      return S.active.spentOverflow(spentText, originalText, extra);
+    }
+    return S.active.spentOf(spentText, originalText);
+  }
 }
 
 class _Panel extends StatelessWidget {

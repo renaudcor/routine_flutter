@@ -1,27 +1,40 @@
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_quill_delta_from_html/flutter_quill_delta_from_html.dart';
+import 'package:html/dom.dart' as html_dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:markdown/markdown.dart' as md;
 
+import 'note_table.dart';
+
 const _blankLineToken = '&nbsp;';
 const _nbsp = '\u00A0';
+const _tableMark = '%%NOTE_TABLE_';
 
 Document documentFromMarkdown(String markdown) {
   if (markdown.trim().isEmpty) {
     return Document();
   }
   try {
-    final html = _normalizeTaskListHtml(
-      md.markdownToHtml(
-        _markdownParagraphs(_preserveExtraBlankLines(markdown)),
-        extensionSet: md.ExtensionSet.gitHubFlavored,
-        encodeHtml: false,
+    final tables = <Map<String, dynamic>>[];
+    final html = _extractHtmlTables(
+      _normalizeTaskListHtml(
+        md.markdownToHtml(
+          _markdownParagraphs(
+            _preserveExtraBlankLines(
+              markdown.replaceAll('\t', noteTabChar * noteTabSize),
+            ),
+          ),
+          extensionSet: md.ExtensionSet.gitHubFlavored,
+          encodeHtml: false,
+        ),
       ),
+      tables,
     );
     final delta = HtmlToDelta(
-      shouldInsertANewLine: (name) => name == 'p' || name == 'div' || name == 'br',
+      shouldInsertANewLine: (name) =>
+          name == 'p' || name == 'div' || name == 'br',
     ).convert(html);
-    final json = _emptyNbspLines(delta.toJson());
+    final json = _restoreTableEmbeds(_emptyNbspLines(delta.toJson()), tables);
     if (json.isEmpty) {
       return Document();
     }
@@ -48,7 +61,9 @@ String _markdownParagraphs(String markdown) {
       continue;
     }
     final next = i + 1 < lines.length ? lines[i + 1] : '';
-    if (next.trim().isNotEmpty && !_isMarkdownBlockLine(next) && !next.trimLeft().startsWith('```')) {
+    if (next.trim().isNotEmpty &&
+        !_isMarkdownBlockLine(next) &&
+        !next.trimLeft().startsWith('```')) {
       out.writeln();
     }
   }
@@ -106,11 +121,73 @@ List<dynamic> _emptyNbspLines(List<dynamic> ops) {
 }
 
 String _nbspOnlyToEmpty(String insert) {
-  return insert.split('\n').map((part) {
-    final stripped = part.replaceAll(_nbsp, '').replaceAll('&nbsp;', '').trim();
-    if (stripped.isEmpty) return '';
-    return part;
-  }).join('\n');
+  return insert
+      .split('\n')
+      .map((part) {
+        final withoutNbsp = part.replaceAll(_nbsp, '').replaceAll('&nbsp;', '');
+        if (withoutNbsp.trim().isNotEmpty) return part;
+        final nbspCount =
+            _nbsp.allMatches(part).length + '&nbsp;'.allMatches(part).length;
+        if (nbspCount > 1) return part;
+        return '';
+      })
+      .join('\n');
+}
+
+String _extractHtmlTables(String html, List<Map<String, dynamic>> tables) {
+  final document = html_parser.parse(html);
+  for (final table in document.querySelectorAll('table')) {
+    final parsed = NoteTableData.fromHtmlTable(table);
+    if (parsed == null) {
+      table.remove();
+      continue;
+    }
+    final marker = '$_tableMark${tables.length}%%';
+    tables.add(parsed.toEmbed());
+    final placeholder = html_dom.Element.tag('p')..text = marker;
+    table.replaceWith(placeholder);
+  }
+  return document.body?.innerHtml ?? html;
+}
+
+List<dynamic> _restoreTableEmbeds(
+  List<dynamic> ops,
+  List<Map<String, dynamic>> tables,
+) {
+  if (tables.isEmpty) return ops;
+  final out = <dynamic>[];
+  final marker = RegExp('$_tableMark(\\d+)%%');
+  for (final op in ops) {
+    if (op is! Map || op['insert'] is! String) {
+      out.add(op);
+      continue;
+    }
+    final insert = op['insert'] as String;
+    if (!insert.contains(_tableMark)) {
+      out.add(op);
+      continue;
+    }
+    var start = 0;
+    for (final match in marker.allMatches(insert)) {
+      final before = insert.substring(start, match.start);
+      if (before.isNotEmpty) {
+        out.add({'insert': before});
+      }
+      final index = int.tryParse(match.group(1) ?? '');
+      if (index != null && index >= 0 && index < tables.length) {
+        out.add({
+          'insert': {'table': tables[index]},
+        });
+        out.add({'insert': '\n'});
+      }
+      start = match.end;
+    }
+    final after = insert.substring(start);
+    if (after.isNotEmpty) {
+      out.add({...Map<String, dynamic>.from(op), 'insert': after});
+    }
+  }
+  return out;
 }
 
 bool _isMarkdownBlockLine(String line) {
@@ -220,6 +297,24 @@ String deltaJsonToMarkdown(List<dynamic> ops) {
     if (rawAttrs is Map) {
       rawAttrs.forEach((key, value) => attrs['$key'] = value);
     }
+    if (insert is Map) {
+      final table = NoteTableData.fromEmbed(insert['table']);
+      if (table != null) {
+        if (line.isNotEmpty) flushLine(const {});
+        if (inCodeBlock) {
+          out.writeln('```');
+          inCodeBlock = false;
+        }
+        if (out.isNotEmpty && !out.toString().endsWith('\n')) {
+          out.writeln();
+        }
+        out.write(table.toMarkdown());
+        if (!out.toString().endsWith('\n')) out.writeln();
+        out.writeln();
+        orderedIndex = 1;
+      }
+      continue;
+    }
     if (insert is! String) continue;
     final parts = insert.split('\n');
     for (var i = 0; i < parts.length; i++) {
@@ -290,4 +385,14 @@ String? _sizeCss(dynamic size) {
       final numeric = '$size'.replaceAll('px', '');
       return '${numeric}px';
   }
+}
+
+bool isNoteTableLeaf(Leaf? leaf) {
+  return leaf is Embed && leaf.value.type == 'table';
+}
+
+Embed? noteTableLeafAt(Document document, int offset) {
+  if (offset < 0) return null;
+  final leaf = document.querySegmentLeafNode(offset).leaf;
+  return isNoteTableLeaf(leaf) ? leaf as Embed : null;
 }

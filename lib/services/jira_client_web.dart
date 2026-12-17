@@ -1,18 +1,15 @@
+import '../l10n/app_strings.dart';
 import '../models/jira_models.dart';
 
 class JiraClient {
   JiraClient();
 
   Future<JiraBoardSnapshot> fetchBoard(JiraSettings settings) async {
-    throw StateError(
-      'Jira n’est disponible que dans routine.exe (pas en preview web).',
-    );
+    throw StateError(S.active.jiraDesktopOnly);
   }
 
   Future<JiraIssueDetail> fetchIssue(JiraSettings settings, String key) async {
-    throw StateError(
-      'Jira n’est disponible que dans routine.exe (pas en preview web).',
-    );
+    throw StateError(S.active.jiraDesktopOnly);
   }
 
   Future<JiraIssue> moveToColumn({
@@ -20,15 +17,11 @@ class JiraClient {
     required JiraIssue issue,
     required JiraColumn column,
   }) async {
-    throw StateError(
-      'Jira n’est disponible que dans routine.exe (pas en preview web).',
-    );
+    throw StateError(S.active.jiraDesktopOnly);
   }
 
   Future<List<JiraIssue>> fetchAssignedOpen(JiraSettings settings) async {
-    throw StateError(
-      'Jira n’est disponible que dans routine.exe (pas en preview web).',
-    );
+    throw StateError(S.active.jiraDesktopOnly);
   }
 
   Future<void> addWorklog({
@@ -39,8 +32,24 @@ class JiraClient {
     String remainingEstimate = '',
     DateTime? started,
   }) async {
-    throw StateError(
-      'Jira n’est disponible que dans routine.exe (pas en preview web).',
-    );
+    throw StateError(S.active.jiraDesktopOnly);
+  }
+
+  Future<void> updateWorklog({
+    required JiraSettings settings,
+    required String issueKey,
+    required String worklogId,
+    required String timeSpent,
+    String comment = '',
+  }) async {
+    throw StateError(S.active.jiraDesktopOnly);
+  }
+
+  Future<void> deleteWorklog({
+    required JiraSettings settings,
+    required String issueKey,
+    required String worklogId,
+  }) async {
+    throw StateError(S.active.jiraDesktopOnly);
   }
 }

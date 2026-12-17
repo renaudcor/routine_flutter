@@ -40,6 +40,7 @@ class LauncherButton {
   final int sortIndex;
   final String iconPreset;
   final String iconPath;
+
   /// app = journal intégré, native = terminal Windows
   final String output;
 
@@ -86,24 +87,24 @@ class LauncherButton {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'description': description,
-        'color': color,
-        'command': command,
-        'args': args,
-        'cwd': cwd,
-        'mode': mode,
-        'confirm': confirm,
-        'askArgs': askArgs,
-        'argSlots': [for (final slot in argSlots) slot.toJson()],
-        'stdinPresets': [for (final preset in stdinPresets) preset.toJson()],
-        'sectionId': sectionId,
-        'sortIndex': sortIndex,
-        'iconPreset': iconPreset,
-        'iconPath': iconPath,
-        'output': output,
-      };
+    'id': id,
+    'title': title,
+    'description': description,
+    'color': color,
+    'command': command,
+    'args': args,
+    'cwd': cwd,
+    'mode': mode,
+    'confirm': confirm,
+    'askArgs': askArgs,
+    'argSlots': [for (final slot in argSlots) slot.toJson()],
+    'stdinPresets': [for (final preset in stdinPresets) preset.toJson()],
+    'sectionId': sectionId,
+    'sortIndex': sortIndex,
+    'iconPreset': iconPreset,
+    'iconPath': iconPath,
+    'output': output,
+  };
 
   factory LauncherButton.fromJson(Map<String, dynamic> json) {
     return LauncherButton(

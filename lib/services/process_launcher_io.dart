@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/action_sequence.dart';
 import '../models/launcher_button.dart';
 import 'arg_slots.dart';
@@ -19,7 +20,7 @@ class ProcessLauncher extends ChangeNotifier {
   bool _cancelled = false;
 
   String? currentRunId;
-  String consoleTitle = 'En attente';
+  String consoleTitle = '';
   bool running = false;
   bool canSendInput = false;
   bool stdinUnavailableNative = false;
@@ -53,10 +54,12 @@ class ProcessLauncher extends ChangeNotifier {
       );
     }
 
-    lines.add(LogLine(
-      stream: 'system',
-      text: '\$ ${spec.fileName} ${spec.arguments.join(' ')}\n',
-    ));
+    lines.add(
+      LogLine(
+        stream: 'system',
+        text: '\$ ${spec.fileName} ${spec.arguments.join(' ')}\n',
+      ),
+    );
     notifyListeners();
 
     late final Process process;
@@ -102,10 +105,7 @@ class ProcessLauncher extends ChangeNotifier {
   }) async {
     final shell = Platform.environment['ComSpec'] ?? 'cmd.exe';
     final line = SpawnResolver.commandLine(spec);
-    lines.add(LogLine(
-      stream: 'system',
-      text: 'Terminal Windows : $line\n',
-    ));
+    lines.add(LogLine(stream: 'system', text: 'Terminal Windows : $line\n'));
     notifyListeners();
     try {
       if (!waitForExit) {
@@ -116,10 +116,12 @@ class ProcessLauncher extends ChangeNotifier {
           mode: ProcessStartMode.detached,
           runInShell: false,
         );
-        lines.add(const LogLine(
-          stream: 'system',
-          text: '[ouvert dans un terminal Windows]\n',
-        ));
+        lines.add(
+          const LogLine(
+            stream: 'system',
+            text: '[ouvert dans un terminal Windows]\n',
+          ),
+        );
         canSendInput = false;
         if (endRunning) running = false;
         notifyListeners();
@@ -158,10 +160,13 @@ class ProcessLauncher extends ChangeNotifier {
     running = true;
     lines
       ..clear()
-      ..add(LogLine(
-        stream: 'system',
-        text: 'Séquence « ${sequence.title} » — ${sequence.steps.length} étape(s)\n',
-      ));
+      ..add(
+        LogLine(
+          stream: 'system',
+          text:
+              'Séquence « ${sequence.title} » — ${sequence.steps.length} étape(s)\n',
+        ),
+      );
     notifyListeners();
 
     int? previousCode;
@@ -169,33 +174,42 @@ class ProcessLauncher extends ChangeNotifier {
 
     for (var i = 0; i < sequence.steps.length; i++) {
       if (_cancelled) {
-        lines.add(const LogLine(stream: 'system', text: '\n[séquence arrêtée]\n'));
+        lines.add(
+          const LogLine(stream: 'system', text: '\n[séquence arrêtée]\n'),
+        );
         break;
       }
       final step = sequence.steps[i];
       if (i > 0 && !step.matches(previousCode)) {
-        lines.add(LogLine(
-          stream: 'system',
-          text:
-              '\n— étape ${i + 1} ignorée (${step.whenLabel}, code précédent $previousCode)\n',
-        ));
+        lines.add(
+          LogLine(
+            stream: 'system',
+            text:
+                '\n— étape ${i + 1} ignorée (${step.whenLabel}, code précédent $previousCode)\n',
+          ),
+        );
         notifyListeners();
         continue;
       }
       final button = byId[step.buttonId];
       if (button == null) {
-        lines.add(LogLine(
-          stream: 'stderr',
-          text: '\n— étape ${i + 1} : bouton introuvable\n',
-        ));
+        lines.add(
+          LogLine(
+            stream: 'stderr',
+            text: '\n— étape ${i + 1} : bouton introuvable\n',
+          ),
+        );
         previousCode = 1;
         notifyListeners();
         continue;
       }
-      lines.add(LogLine(
-        stream: 'system',
-        text: '\n— étape ${i + 1}/${sequence.steps.length} : ${button.title}\n',
-      ));
+      lines.add(
+        LogLine(
+          stream: 'system',
+          text:
+              '\n— étape ${i + 1}/${sequence.steps.length} : ${button.title}\n',
+        ),
+      );
       notifyListeners();
       previousCode = await launch(
         button,
@@ -204,16 +218,20 @@ class ProcessLauncher extends ChangeNotifier {
         endRunning: false,
       );
       if (_cancelled) {
-        lines.add(const LogLine(stream: 'system', text: '\n[séquence arrêtée]\n'));
+        lines.add(
+          const LogLine(stream: 'system', text: '\n[séquence arrêtée]\n'),
+        );
         break;
       }
     }
 
     if (!_cancelled) {
-      lines.add(LogLine(
-        stream: 'system',
-        text: '\n[séquence terminée, dernier code $previousCode]\n',
-      ));
+      lines.add(
+        LogLine(
+          stream: 'system',
+          text: '\n[séquence terminée, dernier code $previousCode]\n',
+        ),
+      );
     }
     running = false;
     canSendInput = false;
@@ -254,19 +272,16 @@ class ProcessLauncher extends ChangeNotifier {
       await Process.start('explorer.exe', [cwd]);
       return;
     }
-    throw StateError('Impossible d’ouvrir l’emplacement de « ${button.title} ».');
+    throw StateError(S.active.cannotOpenLocation(button.title));
   }
 
   Future<String?> _shortcutTarget(String lnk) async {
     final escaped = lnk.replaceAll("'", "''");
-    final result = await Process.run(
-      'powershell.exe',
-      [
-        '-NoProfile',
-        '-Command',
-        "(New-Object -ComObject WScript.Shell).CreateShortcut('$escaped').TargetPath",
-      ],
-    );
+    final result = await Process.run('powershell.exe', [
+      '-NoProfile',
+      '-Command',
+      "(New-Object -ComObject WScript.Shell).CreateShortcut('$escaped').TargetPath",
+    ]);
     if (result.exitCode != 0) return null;
     final out = '${result.stdout}'.trim();
     return out.isEmpty ? null : out;
@@ -280,21 +295,21 @@ class ProcessLauncher extends ChangeNotifier {
     final process = _processes[runId];
     if (process == null) return;
     try {
-      await Process.run(
-        'taskkill',
-        ['/pid', '${process.pid}', '/t', '/f'],
-        runInShell: false,
-      );
+      await Process.run('taskkill', [
+        '/pid',
+        '${process.pid}',
+        '/t',
+        '/f',
+      ], runInShell: false);
     } catch (_) {
       process.kill(ProcessSignal.sigkill);
     }
   }
 
   void _listen(Stream<List<int>> stream, String runId, String name) {
-    stream.transform(systemEncoding.decoder).listen(
-      (text) => _append(runId, name, text),
-      onError: (_) {},
-    );
+    stream
+        .transform(systemEncoding.decoder)
+        .listen((text) => _append(runId, name, text), onError: (_) {});
   }
 
   void _append(String runId, String stream, String text) {

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../l10n/app_strings.dart';
 import '../models/jira_models.dart';
 import 'jira_search.dart';
 
@@ -97,9 +98,7 @@ class JiraClient {
       targetStatusIds: column.statusIds,
     );
     if (transitionId == null) {
-      throw StateError(
-        'Aucun passage de workflow vers « ${column.name} » pour ${issue.key}.',
-      );
+      throw StateError(S.active.noTransition(column.name, issue.key));
     }
     final moveRes = await _send(
       ctx,
@@ -133,7 +132,7 @@ class JiraClient {
   }) async {
     final spent = normalizeJiraDuration(timeSpent);
     if (!isJiraDuration(spent)) {
-      throw StateError('Durée invalide. Exemple : 15m, 1h, 1h 30m, 1j.');
+      throw StateError(S.active.invalidDuration);
     }
     final remaining = normalizeJiraDuration(remainingEstimate);
     final ctx = _Ctx.from(settings);
@@ -154,10 +153,58 @@ class JiraClient {
     );
     if (res.statusCode < 200 || res.statusCode >= 300) {
       if (res.statusCode == 400) {
-        throw StateError(
-          'Jira refuse cette saisie de temps. Vérifie la durée (ex. 1h 30m).',
-        );
+        throw StateError(S.active.jiraRejectsTime);
       }
+      throw StateError(jiraHttpErrorMessage(res.statusCode));
+    }
+  }
+
+  Future<void> updateWorklog({
+    required JiraSettings settings,
+    required String issueKey,
+    required String worklogId,
+    required String timeSpent,
+    String comment = '',
+  }) async {
+    final spent = normalizeJiraDuration(timeSpent);
+    if (worklogId.trim().isEmpty) {
+      throw StateError(S.active.worklogMissing);
+    }
+    if (!isJiraDuration(spent)) {
+      throw StateError(S.active.invalidDuration);
+    }
+    final ctx = _Ctx.from(settings);
+    final res = await _send(
+      ctx,
+      method: 'PUT',
+      path: '/rest/api/3/issue/$issueKey/worklog/${worklogId.trim()}',
+      query: {'adjustEstimate': 'auto'},
+      body: {'timeSpent': spent, 'comment': plainTextToAdf(comment)},
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      if (res.statusCode == 400) {
+        throw StateError(S.active.jiraRejectsEdit);
+      }
+      throw StateError(jiraHttpErrorMessage(res.statusCode));
+    }
+  }
+
+  Future<void> deleteWorklog({
+    required JiraSettings settings,
+    required String issueKey,
+    required String worklogId,
+  }) async {
+    if (worklogId.trim().isEmpty) {
+      throw StateError(S.active.worklogMissing);
+    }
+    final ctx = _Ctx.from(settings);
+    final res = await _send(
+      ctx,
+      method: 'DELETE',
+      path: '/rest/api/3/issue/$issueKey/worklog/${worklogId.trim()}',
+      query: {'adjustEstimate': 'auto'},
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
       throw StateError(jiraHttpErrorMessage(res.statusCode));
     }
   }
@@ -229,6 +276,8 @@ class JiraClient {
     final headers = ctx.headers;
     return switch (method) {
       'POST' => _http.post(uri, headers: headers, body: jsonEncode(body ?? {})),
+      'PUT' => _http.put(uri, headers: headers, body: jsonEncode(body ?? {})),
+      'DELETE' => _http.delete(uri, headers: headers),
       _ => _http.get(uri, headers: headers),
     };
   }
@@ -242,7 +291,7 @@ class _Ctx {
 
   factory _Ctx.from(JiraSettings settings) {
     if (!settings.isComplete) {
-      throw StateError('Renseigne l’URL, l’e-mail et le jeton API.');
+      throw StateError(S.active.missingCredentials);
     }
     final token = base64Encode(
       utf8.encode('${settings.email.trim()}:${settings.token}'),

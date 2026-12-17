@@ -1,9 +1,5 @@
 class NoteEdit {
-  const NoteEdit({
-    required this.text,
-    required this.start,
-    required this.end,
-  });
+  const NoteEdit({required this.text, required this.start, required this.end});
 
   final String text;
   final int start;
@@ -24,7 +20,8 @@ class NoteEdit {
     return NoteEdit(text: text, start: a, end: b);
   }
 
-  String get selected => normalized.text.substring(normalized.start, normalized.end);
+  String get selected =>
+      normalized.text.substring(normalized.start, normalized.end);
 }
 
 class NotesRules {
@@ -82,7 +79,10 @@ class NotesRules {
 
   static bool journalHasBody(String content, {String? fileName}) {
     if (fileName != null && fileName.isNotEmpty) {
-      return bodyWithoutNoteTitle(content, fileName: fileName).trim().isNotEmpty;
+      return bodyWithoutNoteTitle(
+        content,
+        fileName: fileName,
+      ).trim().isNotEmpty;
     }
     return _stripLeadingHeadingIf(
       content,
@@ -164,9 +164,7 @@ class NotesRules {
   static String fileNameFor(String title) => '${fileStem(title)}$extension';
 
   static String uniqueFileName(String preferred, Iterable<String> existing) {
-    final taken = {
-      for (final name in existing) name.toLowerCase(),
-    };
+    final taken = {for (final name in existing) name.toLowerCase()};
     final stem = preferred.toLowerCase().endsWith(extension)
         ? preferred.substring(0, preferred.length - extension.length)
         : preferred;
@@ -212,7 +210,10 @@ class NotesRules {
     if (selected.startsWith(left) &&
         selected.endsWith(right) &&
         selected.length >= left.length + right.length) {
-      final inner = selected.substring(left.length, selected.length - right.length);
+      final inner = selected.substring(
+        left.length,
+        selected.length - right.length,
+      );
       final next = text.replaceRange(start, end, inner);
       return NoteEdit(text: next, start: start, end: start + inner.length);
     }
@@ -221,7 +222,11 @@ class NotesRules {
       final aroundLeft = text.substring(start - left.length, start);
       final aroundRight = text.substring(end, end + right.length);
       if (aroundLeft == left && aroundRight == right) {
-        final next = text.replaceRange(start - left.length, end + right.length, selected);
+        final next = text.replaceRange(
+          start - left.length,
+          end + right.length,
+          selected,
+        );
         final from = start - left.length;
         return NoteEdit(text: next, start: from, end: from + selected.length);
       }
@@ -250,16 +255,12 @@ class NotesRules {
   }
 
   static NoteEdit toggleBulletList(NoteEdit edit) {
-    return _mapSelectedLines(
-      edit,
-      (line) {
-        if (line.startsWith('- ')) return line.substring(2);
-        final numbered = RegExp(r'^\d+\. ');
-        if (numbered.hasMatch(line)) return line.replaceFirst(numbered, '- ');
-        return '- $line';
-      },
-      allMatch: (line) => line.startsWith('- '),
-    );
+    return _mapSelectedLines(edit, (line) {
+      if (line.startsWith('- ')) return line.substring(2);
+      final numbered = RegExp(r'^\d+\. ');
+      if (numbered.hasMatch(line)) return line.replaceFirst(numbered, '- ');
+      return '- $line';
+    }, allMatch: (line) => line.startsWith('- '));
   }
 
   static NoteEdit toggleNumberedList(NoteEdit edit) {
@@ -268,7 +269,9 @@ class NotesRules {
       edit,
       (line) {
         final stripped = line.replaceFirst(RegExp(r'^\d+\. '), '');
-        final body = stripped.startsWith('- ') ? stripped.substring(2) : stripped;
+        final body = stripped.startsWith('- ')
+            ? stripped.substring(2)
+            : stripped;
         return '${index++}. $body';
       },
       allMatch: (line) => RegExp(r'^\d+\. ').hasMatch(line),
@@ -277,14 +280,10 @@ class NotesRules {
   }
 
   static NoteEdit toggleQuote(NoteEdit edit) {
-    return _mapSelectedLines(
-      edit,
-      (line) {
-        if (line.startsWith('> ')) return line.substring(2);
-        return '> $line';
-      },
-      allMatch: (line) => line.startsWith('> '),
-    );
+    return _mapSelectedLines(edit, (line) {
+      if (line.startsWith('> ')) return line.substring(2);
+      return '> $line';
+    }, allMatch: (line) => line.startsWith('> '));
   }
 
   static ({int start, int end}) _lineBounds(NoteEdit n) {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/launcher_button.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
@@ -47,7 +48,9 @@ class _ButtonTileState extends State<ButtonTile> {
           color: AppColors.bg2,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: hovered ? Color.lerp(swatch, AppColors.line, 0.45)! : AppColors.line,
+            color: hovered
+                ? Color.lerp(swatch, AppColors.line, 0.45)!
+                : AppColors.line,
           ),
         ),
         child: Material(
@@ -60,12 +63,16 @@ class _ButtonTileState extends State<ButtonTile> {
                 child: InkWell(
                   onTap: widget.onLaunch,
                   hoverColor: widget.hoverEnabled ? null : Colors.transparent,
-                  highlightColor: widget.hoverEnabled ? null : Colors.transparent,
+                  highlightColor: widget.hoverEnabled
+                      ? null
+                      : Colors.transparent,
                   splashColor: widget.hoverEnabled ? null : Colors.transparent,
                   overlayColor: widget.hoverEnabled
                       ? null
                       : const WidgetStatePropertyAll(Colors.transparent),
-                  borderRadius: const BorderRadius.horizontal(right: Radius.circular(18)),
+                  borderRadius: const BorderRadius.horizontal(
+                    right: Radius.circular(18),
+                  ),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(4, 12, 12, 12),
                     child: Column(
@@ -83,13 +90,18 @@ class _ButtonTileState extends State<ButtonTile> {
                               const Spacer(),
                               if (widget.onReveal != null) ...[
                                 IconButton(
-                                  tooltip: 'Ouvrir l’emplacement',
+                                  tooltip: S.of(context).openLocation,
                                   onPressed: widget.onReveal,
-                                  icon: const Icon(Icons.folder_open, size: 18, color: AppColors.muted),
+                                  icon: const Icon(
+                                    Icons.folder_open,
+                                    size: 18,
+                                    color: AppColors.muted,
+                                  ),
                                   style: IconButton.styleFrom(
                                     backgroundColor: const Color(0x0AFFFFFF),
                                     minimumSize: const Size(32, 32),
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
                                     visualDensity: VisualDensity.compact,
                                     padding: const EdgeInsets.all(6),
                                   ),
@@ -97,13 +109,18 @@ class _ButtonTileState extends State<ButtonTile> {
                                 const SizedBox(width: 8),
                               ],
                               IconButton(
-                                tooltip: 'Paramétrer',
+                                tooltip: S.of(context).configure,
                                 onPressed: widget.onEdit,
-                                icon: const Icon(Icons.settings, size: 18, color: AppColors.muted),
+                                icon: const Icon(
+                                  Icons.settings,
+                                  size: 18,
+                                  color: AppColors.muted,
+                                ),
                                 style: IconButton.styleFrom(
                                   backgroundColor: const Color(0x0AFFFFFF),
                                   minimumSize: const Size(32, 32),
-                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
                                   visualDensity: VisualDensity.compact,
                                   padding: const EdgeInsets.all(6),
                                 ),

@@ -5,7 +5,10 @@ import 'package:routine/services/spawn_resolver.dart';
 
 void main() {
   test('parse les arguments avec quotes', () {
-    expect(ArgParser.parse('--verbose "un dossier"'), ['--verbose', 'un dossier']);
+    expect(ArgParser.parse('--verbose "un dossier"'), [
+      '--verbose',
+      'un dossier',
+    ]);
   });
 
   test('détecte un exécutable en mode auto', () {

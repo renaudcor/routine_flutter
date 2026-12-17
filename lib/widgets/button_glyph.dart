@@ -18,7 +18,12 @@ class ButtonGlyph extends StatelessWidget {
     if (fileImage != null) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(8),
-        child: Image(image: fileImage, width: size, height: size, fit: BoxFit.cover),
+        child: Image(
+          image: fileImage,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+        ),
       );
     }
     final preset = PresetIcons.names[button.iconPreset];

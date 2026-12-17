@@ -54,6 +54,10 @@ void main() {
   test('filtre les jours visibles d’une semaine', () {
     final monday = DateTime(2026, 9, 7);
     final days = CalendarOccurrences.visibleDays(monday, [1, 3, 5]);
-    expect(days.map(dateKey).toList(), ['2026-09-07', '2026-09-09', '2026-09-11']);
+    expect(days.map(dateKey).toList(), [
+      '2026-09-07',
+      '2026-09-09',
+      '2026-09-11',
+    ]);
   });
 }

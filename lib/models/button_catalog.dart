@@ -3,8 +3,8 @@ import 'launcher_button.dart';
 
 class ButtonCatalog {
   ButtonCatalog({List<ButtonSection>? sections, List<LauncherButton>? buttons})
-      : sections = sections ?? [ButtonSection.general],
-        buttons = buttons ?? [];
+    : sections = sections ?? [ButtonSection.general],
+      buttons = buttons ?? [];
 
   List<ButtonSection> sections;
   List<LauncherButton> buttons;
@@ -16,10 +16,8 @@ class ButtonCatalog {
         final item = json[i];
         if (item is! Map) continue;
         buttons.add(
-          LauncherButton.fromJson(Map<String, dynamic>.from(item)).copyWith(
-            sectionId: ButtonSection.generalId,
-            sortIndex: i,
-          ),
+          LauncherButton.fromJson(Map<String, dynamic>.from(item))
+              .copyWith(sectionId: ButtonSection.generalId, sortIndex: i),
         );
       }
       return ButtonCatalog(sections: [ButtonSection.general], buttons: buttons);
@@ -29,16 +27,20 @@ class ButtonCatalog {
       final rawButtons = json['buttons'];
       final sections = rawSections is List
           ? rawSections
-              .whereType<Map>()
-              .map((e) => ButtonSection.fromJson(Map<String, dynamic>.from(e)))
-              .toList()
+                .whereType<Map>()
+                .map(
+                  (e) => ButtonSection.fromJson(Map<String, dynamic>.from(e)),
+                )
+                .toList()
           : <ButtonSection>[];
       if (sections.isEmpty) sections.add(ButtonSection.general);
       final buttons = rawButtons is List
           ? rawButtons
-              .whereType<Map>()
-              .map((e) => LauncherButton.fromJson(Map<String, dynamic>.from(e)))
-              .toList()
+                .whereType<Map>()
+                .map(
+                  (e) => LauncherButton.fromJson(Map<String, dynamic>.from(e)),
+                )
+                .toList()
           : <LauncherButton>[];
       return ButtonCatalog(sections: sections, buttons: buttons)..normalize();
     }
@@ -46,10 +48,10 @@ class ButtonCatalog {
   }
 
   Map<String, dynamic> toJson() => {
-        'version': 2,
-        'sections': sections.map((s) => s.toJson()).toList(),
-        'buttons': buttons.map((b) => b.toJson()).toList(),
-      };
+    'version': 2,
+    'sections': sections.map((s) => s.toJson()).toList(),
+    'buttons': buttons.map((b) => b.toJson()).toList(),
+  };
 
   void normalize() {
     final ids = sections.map((s) => s.id).toSet();
@@ -99,7 +101,11 @@ class ButtonCatalog {
     reindex();
   }
 
-  void moveButton(String id, {required String sectionId, required int toIndex}) {
+  void moveButton(
+    String id, {
+    required String sectionId,
+    required int toIndex,
+  }) {
     final button = buttons.firstWhere((b) => b.id == id);
     final others = buttons.where((b) => b.id != id).toList();
     final target = others.where((b) => b.sectionId == sectionId).toList()
@@ -129,13 +135,16 @@ class ButtonCatalog {
   void renameSection(String id, String title) {
     sections = [
       for (final s in sections)
-        s.id == id ? s.copyWith(title: title.trim().isEmpty ? s.title : title.trim()) : s,
+        s.id == id
+            ? s.copyWith(title: title.trim().isEmpty ? s.title : title.trim())
+            : s,
     ];
   }
 
   void toggleCollapsed(String id) {
     sections = [
-      for (final s in sections) s.id == id ? s.copyWith(collapsed: !s.collapsed) : s,
+      for (final s in sections)
+        s.id == id ? s.copyWith(collapsed: !s.collapsed) : s,
     ];
   }
 

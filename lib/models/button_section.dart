@@ -22,10 +22,10 @@ class ButtonSection {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'collapsed': collapsed,
-      };
+    'id': id,
+    'title': title,
+    'collapsed': collapsed,
+  };
 
   factory ButtonSection.fromJson(Map<String, dynamic> json) {
     return ButtonSection(

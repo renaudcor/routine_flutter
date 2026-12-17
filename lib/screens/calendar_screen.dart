@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/calendar_task.dart';
 import '../services/app_settings_store.dart';
 import '../services/calendar_occurrences.dart';
@@ -35,22 +36,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
   CalendarBook _book = CalendarBook();
   DateTime _weekMonday = CalendarOccurrences.mondayOf(DateTime.now());
   String? _error;
-
-  static const _dayShort = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
-  static const _months = [
-    'janvier',
-    'février',
-    'mars',
-    'avril',
-    'mai',
-    'juin',
-    'juillet',
-    'août',
-    'septembre',
-    'octobre',
-    'novembre',
-    'décembre',
-  ];
 
   @override
   void initState() {
@@ -183,12 +168,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
       color: AppColors.card,
       items: [
         if (task == null)
-          const PopupMenuItem(value: 'add', child: Text('Ajouter une tâche'))
+          PopupMenuItem(value: 'add', child: Text(S.of(context).addTask))
         else ...[
-          const PopupMenuItem(value: 'edit', child: Text('Modifier')),
-          const PopupMenuItem(
+          PopupMenuItem(value: 'edit', child: Text(S.of(context).edit)),
+          PopupMenuItem(
             value: 'delete',
-            child: Text('Supprimer', style: TextStyle(color: AppColors.danger)),
+            child: Text(
+              S.of(context).delete,
+              style: const TextStyle(color: AppColors.danger),
+            ),
           ),
         ],
       ],
@@ -204,14 +192,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = S.of(context);
+    final months = t.months;
+    final dayShort = t.dayShort;
     final days = CalendarOccurrences.visibleDays(
       _weekMonday,
       _book.visibleWeekdays,
     );
     final sunday = _weekMonday.add(const Duration(days: 6));
     final rangeLabel = _weekMonday.month == sunday.month
-        ? '${_weekMonday.day} – ${sunday.day} ${_months[sunday.month - 1]} ${sunday.year}'
-        : '${_weekMonday.day} ${_months[_weekMonday.month - 1]} – ${sunday.day} ${_months[sunday.month - 1]} ${sunday.year}';
+        ? '${_weekMonday.day} – ${sunday.day} ${months[sunday.month - 1]} ${sunday.year}'
+        : '${_weekMonday.day} ${months[_weekMonday.month - 1]} – ${sunday.day} ${months[sunday.month - 1]} ${sunday.year}';
     final today = dateOnly(DateTime.now());
 
     return Scaffold(
@@ -244,7 +235,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'SEMAINE',
+                              t.weekKicker,
                               style: AppText.outfit(
                                 fontSize: 11,
                                 letterSpacing: 1.8,
@@ -264,7 +255,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Semaine précédente',
+                        tooltip: t.prevWeek,
                         onPressed: () => setState(
                           () => _weekMonday = _weekMonday.subtract(
                             const Duration(days: 7),
@@ -282,7 +273,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           ),
                         ),
                         child: Text(
-                          'Aujourd’hui',
+                          t.today,
                           style: AppText.outfit(
                             color: AppColors.accent,
                             fontWeight: FontWeight.w600,
@@ -290,7 +281,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Semaine suivante',
+                        tooltip: t.nextWeek,
                         onPressed: () => setState(
                           () => _weekMonday = _weekMonday.add(
                             const Duration(days: 7),
@@ -310,7 +301,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     children: [
                       for (var i = 0; i < 7; i++)
                         FilterChip(
-                          label: Text(_dayShort[i]),
+                          label: Text(dayShort[i]),
                           selected: _book.visibleWeekdays.contains(i + 1),
                           onSelected: (_) => _toggleWeekday(i + 1),
                           selectedColor: AppColors.accent,
@@ -344,10 +335,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           border: Border.all(color: AppColors.line),
                         ),
                         child: days.isEmpty
-                            ? const Center(
+                            ? Center(
                                 child: Text(
-                                  'Choisissez au moins un jour visible.',
-                                  style: TextStyle(color: AppColors.muted),
+                                  t.chooseVisibleDay,
+                                  style: const TextStyle(
+                                    color: AppColors.muted,
+                                  ),
                                 ),
                               )
                             : Row(
@@ -363,8 +356,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                       child: _DayColumn(
                                         date: days[i],
                                         isToday: days[i] == today,
-                                        dayLabel:
-                                            _dayShort[days[i].weekday - 1],
+                                        dayLabel: dayShort[days[i].weekday - 1],
                                         tasks: _book.tasks,
                                         hasJournal: widget
                                             .notesNav
@@ -478,7 +470,7 @@ class _DayColumn extends StatelessWidget {
           ),
           Expanded(
             child: _SlotPane(
-              label: 'Matin',
+              label: S.of(context).morning,
               slot: DaySlot.morning,
               date: date,
               tasks: CalendarOccurrences.forSlot(
@@ -496,7 +488,7 @@ class _DayColumn extends StatelessWidget {
           const Divider(height: 1, color: AppColors.line),
           Expanded(
             child: _SlotPane(
-              label: 'Après-midi',
+              label: S.of(context).afternoon,
               slot: DaySlot.afternoon,
               date: date,
               tasks: CalendarOccurrences.forSlot(
@@ -589,8 +581,8 @@ class _SlotPane extends StatelessWidget {
                           child: Center(
                             child: Text(
                               candidate.isNotEmpty
-                                  ? 'Déposer ici'
-                                  : 'Clic pour ajouter',
+                                  ? S.of(context).dropHere
+                                  : S.of(context).clickToAdd,
                               textAlign: TextAlign.center,
                               style: AppText.outfit(
                                 fontSize: 12,
@@ -647,8 +639,8 @@ class _SlotPane extends StatelessWidget {
                                               ),
                                             ),
                                           ),
-                                          child: const Tooltip(
-                                            message: 'Glisser vers une autre demi-journée',
+                                          child: Tooltip(
+                                            message: S.of(context).dragHalfDay,
                                             child: MouseRegion(
                                               cursor: SystemMouseCursors.grab,
                                               child: Padding(
@@ -731,7 +723,7 @@ class _JournalDayCard extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  filled ? 'Journal' : 'Journal…',
+                  filled ? S.of(context).journal : S.of(context).journalDots,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.outfit(

@@ -14,22 +14,31 @@ void main() {
   });
 
   test('une release est plus récente sur X.Y.Z, pas sur +build', () {
-    expect(const AppVersion(1, 3, 0).isNewerThan(const AppVersion(1, 2, 1)), isTrue);
-    expect(const AppVersion(1, 3, 0).isNewerThan(const AppVersion(1, 3, 0, 8)), isFalse);
-    expect(const AppVersion(1, 3, 1).isNewerThan(const AppVersion(1, 3, 0, 9)), isTrue);
+    expect(
+      const AppVersion(1, 3, 0).isNewerThan(const AppVersion(1, 2, 1)),
+      isTrue,
+    );
+    expect(
+      const AppVersion(1, 3, 0).isNewerThan(const AppVersion(1, 3, 0, 8)),
+      isFalse,
+    );
+    expect(
+      const AppVersion(1, 3, 1).isNewerThan(const AppVersion(1, 3, 0, 9)),
+      isTrue,
+    );
   });
 
   test('parse une release taguée v1.3.0', () {
     final release = parseGithubRelease({
       'tag_name': 'v1.3.0',
       'name': 'Routine 1.3.0',
-      'html_url': 'https://github.com/renaudcor/routine_flutter/releases/tag/v1.3.0',
+      'html_url':
+          'https://github.com/renaudcor/routine_flutter/releases/tag/v1.3.0',
       'body': 'Notes et mise à jour.',
       'assets': [
         {
           'name': 'Routine-1.3.0-windows.zip',
-          'browser_download_url':
-              'https://github.com/renaudcor/routine_flutter/releases/download/v1.3.0/Routine-1.3.0-windows.zip',
+          'browser_download_url': 'https://github.com/renaudcor/routine_flutter/releases/download/v1.3.0/Routine-1.3.0-windows.zip',
         },
       ],
     });
@@ -46,8 +55,7 @@ void main() {
       'assets': [
         {
           'name': 'Routine_1_2_1.zip',
-          'browser_download_url':
-              'https://github.com/renaudcor/routine_flutter/releases/download/jira_board/Routine_1_2_1.zip',
+          'browser_download_url': 'https://github.com/renaudcor/routine_flutter/releases/download/jira_board/Routine_1_2_1.zip',
         },
       ],
     });

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_strings.dart';
 import '../services/process_launcher.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
@@ -29,6 +30,10 @@ class ConsolePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = S.of(context);
+    final title = launcher.consoleTitle.trim().isEmpty
+        ? t.waiting
+        : launcher.consoleTitle;
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -36,7 +41,11 @@ class ConsolePanel extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: AppColors.line),
         boxShadow: const [
-          BoxShadow(color: Color(0x59000000), blurRadius: 60, offset: Offset(0, 24)),
+          BoxShadow(
+            color: Color(0x59000000),
+            blurRadius: 60,
+            offset: Offset(0, 24),
+          ),
         ],
       ),
       child: Column(
@@ -49,7 +58,7 @@ class ConsolePanel extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'JOURNAL',
+                      t.logKicker,
                       style: AppText.outfit(
                         fontSize: 11,
                         letterSpacing: 1.8,
@@ -58,7 +67,7 @@ class ConsolePanel extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      launcher.consoleTitle,
+                      title,
                       style: AppText.display(
                         fontSize: 22,
                         fontWeight: FontWeight.w500,
@@ -76,7 +85,7 @@ class ConsolePanel extends StatelessWidget {
                     side: const BorderSide(color: Color(0x59E07A5F)),
                     shape: const StadiumBorder(),
                   ),
-                  child: const Text('Arrêter'),
+                  child: Text(t.stop),
                 ),
             ],
           ),
@@ -86,8 +95,11 @@ class ConsolePanel extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
               child: Stack(
                 children: [
-                  const Positioned.fill(child: ColoredBox(color: AppColors.logBg)),
-                  if (lavaLamp) Positioned.fill(child: LavaLampBackdrop(color: lavaColor)),
+                  const Positioned.fill(
+                    child: ColoredBox(color: AppColors.logBg),
+                  ),
+                  if (lavaLamp)
+                    Positioned.fill(child: LavaLampBackdrop(color: lavaColor)),
                   Positioned.fill(
                     child: Padding(
                       padding: const EdgeInsets.all(14),
@@ -122,7 +134,7 @@ class ConsolePanel extends StatelessWidget {
               _StdinBar(launcher: launcher)
             else if (launcher.stdinUnavailableNative)
               Text(
-                'La saisie prédéfinie n’est pas disponible dans un terminal Windows natif.',
+                t.nativeInputUnavailable,
                 style: AppText.outfit(fontSize: 12, color: AppColors.muted),
               ),
           ],
@@ -164,6 +176,7 @@ class _StdinBarState extends State<_StdinBar> {
 
   @override
   Widget build(BuildContext context) {
+    final t = S.of(context);
     final presets = widget.launcher.currentStdinPresets;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -191,7 +204,7 @@ class _StdinBarState extends State<_StdinBar> {
                 controller: _input,
                 style: AppText.mono(fontSize: 13, color: AppColors.logInk),
                 decoration: InputDecoration(
-                  hintText: 'Répondre au script…',
+                  hintText: t.replyHint,
                   hintStyle: AppText.mono(fontSize: 13, color: AppColors.muted),
                   filled: true,
                   fillColor: AppColors.logBg,
@@ -200,7 +213,10 @@ class _StdinBarState extends State<_StdinBar> {
                     borderRadius: BorderRadius.circular(10),
                     borderSide: const BorderSide(color: AppColors.line),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 10,
+                  ),
                 ),
                 onSubmitted: _send,
               ),
@@ -212,7 +228,7 @@ class _StdinBarState extends State<_StdinBar> {
                 backgroundColor: AppColors.accent,
                 foregroundColor: AppColors.accentInk,
               ),
-              child: const Text('Envoyer'),
+              child: Text(t.send),
             ),
           ],
         ),

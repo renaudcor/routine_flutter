@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/action_sequence.dart';
 import '../models/launcher_button.dart';
 import '../theme/app_colors.dart';
@@ -29,11 +30,15 @@ class _SequenceTileState extends State<SequenceTile> {
   String get _summary {
     final byId = {for (final b in widget.buttons) b.id: b.title};
     if (widget.sequence.steps.isEmpty) return 'Aucune étape';
-    return widget.sequence.steps.asMap().entries.map((e) {
-      final name = byId[e.value.buttonId] ?? '?';
-      if (e.key == 0) return name;
-      return '${e.value.whenLabel} → $name';
-    }).join('  ·  ');
+    return widget.sequence.steps
+        .asMap()
+        .entries
+        .map((e) {
+          final name = byId[e.value.buttonId] ?? '?';
+          if (e.key == 0) return name;
+          return '${e.value.whenLabel} → $name';
+        })
+        .join('  ·  ');
   }
 
   @override
@@ -52,7 +57,9 @@ class _SequenceTileState extends State<SequenceTile> {
           color: AppColors.bg2,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: _hover ? Color.lerp(swatch, AppColors.line, 0.45)! : AppColors.line,
+            color: _hover
+                ? Color.lerp(swatch, AppColors.line, 0.45)!
+                : AppColors.line,
           ),
         ),
         child: Material(
@@ -100,7 +107,10 @@ class _SequenceTileState extends State<SequenceTile> {
                         _summary,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: AppText.mono(fontSize: 11, color: AppColors.muted),
+                        style: AppText.mono(
+                          fontSize: 11,
+                          color: AppColors.muted,
+                        ),
                       ),
                     ],
                   ),
@@ -108,9 +118,13 @@ class _SequenceTileState extends State<SequenceTile> {
                     top: 0,
                     right: 0,
                     child: IconButton(
-                      tooltip: 'Paramétrer',
+                      tooltip: S.of(context).configure,
                       onPressed: widget.onEdit,
-                      icon: const Icon(Icons.settings, size: 18, color: AppColors.muted),
+                      icon: const Icon(
+                        Icons.settings,
+                        size: 18,
+                        color: AppColors.muted,
+                      ),
                       style: IconButton.styleFrom(
                         backgroundColor: const Color(0x0AFFFFFF),
                         minimumSize: const Size(32, 32),

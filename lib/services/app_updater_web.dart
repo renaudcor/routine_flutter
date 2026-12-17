@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../l10n/app_strings.dart';
 import 'app_version.dart';
 import 'github_release.dart';
 
@@ -43,10 +44,10 @@ class AppUpdater {
       },
     );
     if (res.statusCode == 404) {
-      throw StateError('Aucune release GitHub publiée.');
+      throw StateError(S.active.noGithubRelease);
     }
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw StateError('GitHub a répondu ${res.statusCode}.');
+      throw StateError(S.active.githubStatus(res.statusCode));
     }
     final latest = parseGithubRelease(jsonDecode(res.body));
     final available =
@@ -58,6 +59,6 @@ class AppUpdater {
     GithubRelease release, {
     void Function(double progress)? onProgress,
   }) async {
-    throw StateError('Installez la mise à jour depuis routine.exe.');
+    throw StateError(S.active.installFromExe);
   }
 }

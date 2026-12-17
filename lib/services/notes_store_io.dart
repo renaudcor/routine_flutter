@@ -1,9 +1,12 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../l10n/app_strings.dart';
 import '../models/app_settings.dart';
 import '../models/calendar_task.dart';
+import '../models/note_binder.dart';
 import '../models/note_entry.dart';
 import 'app_data_paths.dart';
 import 'notes_rules.dart';
@@ -33,7 +36,9 @@ class NotesStore {
     final notes = <NoteEntry>[];
     await for (final entity in directory.list(followLinks: false)) {
       if (entity is! File) continue;
-      if (p.extension(entity.path).toLowerCase() != NotesRules.extension) continue;
+      if (p.extension(entity.path).toLowerCase() != NotesRules.extension) {
+        continue;
+      }
       final stat = await entity.stat();
       String content;
       try {
@@ -102,7 +107,10 @@ class NotesStore {
     await for (final entity in directory.list(followLinks: false)) {
       if (entity is File) existing.add(p.basename(entity.path));
     }
-    final fileName = NotesRules.uniqueFileName(NotesRules.fileNameFor(title), existing);
+    final fileName = NotesRules.uniqueFileName(
+      NotesRules.fileNameFor(title),
+      existing,
+    );
     final file = File(p.join(directory.path, fileName));
     await file.writeAsString(NotesRules.seedContent());
     final stat = await file.stat();
@@ -117,7 +125,7 @@ class NotesStore {
   Future<String> read(NoteEntry note) async {
     final file = File(p.join(directory.path, note.fileName));
     if (!await file.exists()) {
-      throw StateError('Le fichier de la note est introuvable.');
+      throw StateError(S.active.noteMissing);
     }
     final content = await file.readAsString();
     return NotesRules.bodyWithoutNoteTitle(
@@ -145,12 +153,17 @@ class NotesStore {
     await for (final entity in directory.list(followLinks: false)) {
       if (entity is File) existing.add(p.basename(entity.path));
     }
-    existing.removeWhere((name) => name.toLowerCase() == note.fileName.toLowerCase());
-    final fileName = NotesRules.uniqueFileName(NotesRules.fileNameFor(title), existing);
+    existing.removeWhere(
+      (name) => name.toLowerCase() == note.fileName.toLowerCase(),
+    );
+    final fileName = NotesRules.uniqueFileName(
+      NotesRules.fileNameFor(title),
+      existing,
+    );
     final from = File(p.join(directory.path, note.fileName));
     final to = File(p.join(directory.path, fileName));
     if (!await from.exists()) {
-      throw StateError('Le fichier de la note est introuvable.');
+      throw StateError(S.active.noteMissing);
     }
     if (from.path != to.path) {
       await from.rename(to.path);
@@ -167,7 +180,9 @@ class NotesStore {
     return NoteEntry(
       fileName: fileName,
       path: to.path,
-      title: title.trim().isEmpty ? NotesRules.fileStem(fileName) : title.trim(),
+      title: title.trim().isEmpty
+          ? NotesRules.fileStem(fileName)
+          : title.trim(),
       modified: stat.modified,
     );
   }
@@ -177,5 +192,25 @@ class NotesStore {
     if (await file.exists()) {
       await file.delete();
     }
+  }
+
+  File get _binderFile => File(p.join(directory.path, 'classeur.json'));
+
+  Future<NoteBinder> readBinder() async {
+    await ensureFolder();
+    final file = _binderFile;
+    if (!await file.exists()) return const NoteBinder();
+    try {
+      return NoteBinder.fromJson(jsonDecode(await file.readAsString()));
+    } catch (_) {
+      return const NoteBinder();
+    }
+  }
+
+  Future<void> writeBinder(NoteBinder binder) async {
+    await ensureFolder();
+    await _binderFile.writeAsString(
+      const JsonEncoder.withIndent('  ').convert(binder.toJson()),
+    );
   }
 }

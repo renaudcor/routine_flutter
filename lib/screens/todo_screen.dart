@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/todo_item.dart';
 import '../services/todo_rules.dart';
 import '../services/todo_store.dart';
@@ -121,7 +122,8 @@ class _TodoScreenState extends State<TodoScreen> {
     if (_list.items.every((item) => !item.done)) return;
     setState(() {
       _list.items.removeWhere((item) => item.done);
-      if (_editingId != null && _list.items.every((item) => item.id != _editingId)) {
+      if (_editingId != null &&
+          _list.items.every((item) => item.id != _editingId)) {
         _editingId = null;
       }
     });
@@ -139,6 +141,7 @@ class _TodoScreenState extends State<TodoScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = S.of(context);
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: SafeArea(
@@ -154,7 +157,7 @@ class _TodoScreenState extends State<TodoScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'LISTE',
+                          t.listKicker,
                           style: AppText.outfit(
                             fontSize: 11,
                             letterSpacing: 1.8,
@@ -175,15 +178,17 @@ class _TodoScreenState extends State<TodoScreen> {
                   ),
                   Text(
                     _openCount == 0
-                        ? 'Rien en attente'
-                        : '$_openCount en attente',
+                        ? t.nothingPending
+                        : t.pendingCount(_openCount),
                     style: AppText.outfit(fontSize: 13, color: AppColors.muted),
                   ),
                   const SizedBox(width: 12),
                   TextButton(
-                    onPressed: _list.items.any((item) => item.done) ? _clearDone : null,
+                    onPressed: _list.items.any((item) => item.done)
+                        ? _clearDone
+                        : null,
                     child: Text(
-                      'Effacer les cochées',
+                      t.clearChecked,
                       style: AppText.outfit(
                         color: _list.items.any((item) => item.done)
                             ? AppColors.danger
@@ -204,15 +209,21 @@ class _TodoScreenState extends State<TodoScreen> {
                   padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
                   child: Row(
                     children: [
-                      const Icon(Icons.add_task_rounded, color: AppColors.muted),
+                      const Icon(
+                        Icons.add_task_rounded,
+                        color: AppColors.muted,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: TextField(
                           controller: _composer,
                           focusNode: _composerFocus,
-                          style: AppText.outfit(fontSize: 16, color: AppColors.ink),
+                          style: AppText.outfit(
+                            fontSize: 16,
+                            color: AppColors.ink,
+                          ),
                           decoration: InputDecoration(
-                            hintText: 'Nouvelle tâche…',
+                            hintText: t.newTaskHint,
                             hintStyle: AppText.outfit(color: AppColors.muted),
                             border: InputBorder.none,
                           ),
@@ -227,7 +238,7 @@ class _TodoScreenState extends State<TodoScreen> {
                           foregroundColor: AppColors.accentInk,
                           shape: const StadiumBorder(),
                         ),
-                        child: const Text('Ajouter'),
+                        child: Text(t.add),
                       ),
                     ],
                   ),
@@ -237,7 +248,10 @@ class _TodoScreenState extends State<TodoScreen> {
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(_error!, style: AppText.outfit(color: AppColors.danger)),
+                  child: Text(
+                    _error!,
+                    style: AppText.outfit(color: AppColors.danger),
+                  ),
                 ),
               Expanded(
                 child: DecoratedBox(
@@ -249,15 +263,19 @@ class _TodoScreenState extends State<TodoScreen> {
                   child: _list.items.isEmpty
                       ? Center(
                           child: Text(
-                            'Aucune tâche pour l’instant.\nAjoutez-en une au-dessus.',
+                            t.noTaskYet,
                             textAlign: TextAlign.center,
-                            style: AppText.outfit(color: AppColors.muted, height: 1.4),
+                            style: AppText.outfit(
+                              color: AppColors.muted,
+                              height: 1.4,
+                            ),
                           ),
                         )
                       : ListView.separated(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           itemCount: _list.items.length,
-                          separatorBuilder: (_, _) => const Divider(height: 1, color: AppColors.line),
+                          separatorBuilder: (_, _) =>
+                              const Divider(height: 1, color: AppColors.line),
                           itemBuilder: (context, index) {
                             final item = _list.items[index];
                             final editing = item.id == _editingId;
@@ -268,7 +286,9 @@ class _TodoScreenState extends State<TodoScreen> {
                                   value: item.done,
                                   activeColor: AppColors.accent,
                                   checkColor: AppColors.accentInk,
-                                  side: const BorderSide(color: AppColors.muted),
+                                  side: const BorderSide(
+                                    color: AppColors.muted,
+                                  ),
                                   onChanged: (_) => _toggle(item),
                                 ),
                                 title: editing
@@ -289,34 +309,45 @@ class _TodoScreenState extends State<TodoScreen> {
                                       )
                                     : Text(
                                         item.title,
-                                        style: AppText.outfit(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w600,
-                                          color: item.done ? AppColors.muted : AppColors.ink,
-                                        ).copyWith(
-                                          decoration: item.done
-                                              ? TextDecoration.lineThrough
-                                              : TextDecoration.none,
-                                          decorationColor: AppColors.accent,
-                                        ),
+                                        style:
+                                            AppText.outfit(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w600,
+                                              color: item.done
+                                                  ? AppColors.muted
+                                                  : AppColors.ink,
+                                            ).copyWith(
+                                              decoration: item.done
+                                                  ? TextDecoration.lineThrough
+                                                  : TextDecoration.none,
+                                              decorationColor: AppColors.accent,
+                                            ),
                                       ),
                                 onTap: editing ? null : () => _toggle(item),
                                 trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     IconButton(
-                                      tooltip: 'Renommer',
-                                      onPressed: () => editing ? _commitEdit() : _startEdit(item),
+                                      tooltip: t.rename,
+                                      onPressed: () => editing
+                                          ? _commitEdit()
+                                          : _startEdit(item),
                                       icon: Icon(
-                                        editing ? Icons.check : Icons.edit_outlined,
+                                        editing
+                                            ? Icons.check
+                                            : Icons.edit_outlined,
                                         size: 18,
                                         color: AppColors.muted,
                                       ),
                                     ),
                                     IconButton(
-                                      tooltip: 'Supprimer',
+                                      tooltip: t.delete,
                                       onPressed: () => _delete(item),
-                                      icon: const Icon(Icons.close, size: 18, color: AppColors.muted),
+                                      icon: const Icon(
+                                        Icons.close,
+                                        size: 18,
+                                        color: AppColors.muted,
+                                      ),
                                     ),
                                   ],
                                 ),

@@ -9,7 +9,10 @@ void main() {
 
   test('uniqueFileName incrémente en cas de collision', () {
     expect(NotesRules.uniqueFileName('note.md', ['note.md']), 'note-2.md');
-    expect(NotesRules.uniqueFileName('Note.md', ['note.md', 'note-2.md']), 'Note-3.md');
+    expect(
+      NotesRules.uniqueFileName('Note.md', ['note.md', 'note-2.md']),
+      'Note-3.md',
+    );
   });
 
   test('titleFromContent lit le premier titre', () {
@@ -17,7 +20,10 @@ void main() {
       NotesRules.titleFromContent('# Hello\n\ncorps', fallback: 'fichier.md'),
       'Hello',
     );
-    expect(NotesRules.titleFromContent('sans titre', fallback: 'fichier.md'), 'fichier');
+    expect(
+      NotesRules.titleFromContent('sans titre', fallback: 'fichier.md'),
+      'fichier',
+    );
   });
 
   test('toggleWrap entoure et retire le gras', () {
@@ -53,10 +59,16 @@ void main() {
   test('journalFileName et date forment un aller-retour', () {
     final day = DateTime(2026, 11, 21);
     expect(NotesRules.journalFileName(day), 'journal-2026-11-21.md');
-    expect(NotesRules.journalDateOf('journal-2026-11-21.md'), DateTime(2026, 11, 21));
+    expect(
+      NotesRules.journalDateOf('journal-2026-11-21.md'),
+      DateTime(2026, 11, 21),
+    );
     expect(NotesRules.isJournalFile('reunion.md'), isFalse);
     expect(NotesRules.journalTitle(day), contains('samedi'));
-    expect(NotesRules.journalHasBody('# Journal · samedi 21 novembre 2026\n\n'), isFalse);
+    expect(
+      NotesRules.journalHasBody('# Journal · samedi 21 novembre 2026\n\n'),
+      isFalse,
+    );
     expect(NotesRules.journalHasBody('# Journal\n\nBonjour'), isTrue);
   });
 
@@ -74,7 +86,10 @@ void main() {
       'Bonjour',
     );
     expect(
-      NotesRules.bodyWithoutNoteTitle('# Intro\n\ncorps', fileName: 'reunion.md'),
+      NotesRules.bodyWithoutNoteTitle(
+        '# Intro\n\ncorps',
+        fileName: 'reunion.md',
+      ),
       '# Intro\n\ncorps',
     );
   });

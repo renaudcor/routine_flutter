@@ -84,6 +84,53 @@ void main() {
     expect(normalizeJiraDuration('1j'), '1d');
     expect(isJiraDuration('abc'), isFalse);
     expect(isJiraDuration('1'), isFalse);
+    expect(jiraDurationToSeconds('1h 30m'), 5400);
+    expect(jiraDurationToSeconds('1d'), 8 * 3600);
+    expect(jiraDurationToSeconds('1j'), 8 * 3600);
+    expect(formatJiraSeconds(5400), '1h 30m');
+  });
+
+  test('lit les secondes de timetracking Jira', () {
+    final detail = parseJiraIssueDetail({
+      'key': 'ABC-1',
+      'fields': {
+        'summary': 'x',
+        'status': {'id': '1', 'name': 'À faire'},
+        'timetracking': {
+          'originalEstimate': '1d',
+          'timeSpent': '5h',
+          'originalEstimateSeconds': 28800,
+          'timeSpentSeconds': 18000,
+        },
+      },
+    });
+    expect(detail.originalEstimateSeconds, 28800);
+    expect(detail.timeSpentSeconds, 18000);
+    expect(detail.timeSpentSeconds > detail.originalEstimateSeconds, isFalse);
+  });
+
+  test('parse un worklog avec son identifiant', () {
+    final log = parseJiraWorklog({
+      'id': '10042',
+      'author': {'displayName': 'Renaud'},
+      'timeSpent': '1h 30m',
+      'started': '2026-12-08T10:00:00.000+0100',
+      'comment': {
+        'type': 'doc',
+        'content': [
+          {
+            'type': 'paragraph',
+            'content': [
+              {'type': 'text', 'text': 'Revue'},
+            ],
+          },
+        ],
+      },
+    });
+    expect(log.id, '10042');
+    expect(log.author, 'Renaud');
+    expect(log.timeSpent, '1h 30m');
+    expect(log.comment, 'Revue');
   });
 
   test('formate une date de worklog Jira', () {
